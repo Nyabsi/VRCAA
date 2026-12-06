@@ -62,8 +62,7 @@ class NavigationScreenModel : ScreenModel {
         override fun onSessionInvalidate() {
             if (!invalidSession.value) {
                 invalidSession.value = true
-                val serviceIntent = Intent(context, PipelineService::class.java)
-                context.stopService(serviceIntent)
+                PipelineService.stop(context)
 
                 val bundle = bundleOf()
                 bundle.putBoolean("INVALID_SESSION", true)

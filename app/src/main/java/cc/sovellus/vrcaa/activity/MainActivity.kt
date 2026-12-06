@@ -57,7 +57,7 @@ class MainActivity : BaseActivity() {
         val restartSession = intent.extras?.getBoolean("RESTART_SESSION") == true
 
         if (restartSession || terminateSession || invalidSession) {
-            stopService(Intent(this, PipelineService::class.java))
+            PipelineService.stop(this)
             if (preferences.richPresenceEnabled) {
                 stopService(Intent(this, RichPresenceService::class.java))
             }
@@ -88,10 +88,9 @@ class MainActivity : BaseActivity() {
             }
 
             if (App.getIsValidSession()) {
-                var intent = Intent(this, PipelineService::class.java)
-                ContextCompat.startForegroundService(this, intent)
+                PipelineService.start(this)
                 if (preferences.richPresenceEnabled) {
-                    intent = Intent(this, RichPresenceService::class.java)
+                    val intent = Intent(this, RichPresenceService::class.java)
                     ContextCompat.startForegroundService(this, intent)
                 }
             }

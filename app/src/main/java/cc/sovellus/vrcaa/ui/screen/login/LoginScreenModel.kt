@@ -18,7 +18,6 @@ package cc.sovellus.vrcaa.ui.screen.login
 
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
-import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +44,7 @@ class LoginScreenModel : ScreenModel {
                 if (result.success) {
                     App.setIsValidSession(true)
                     if (result.authType == IAuth.AuthType.AUTH_NONE) {
-                        val intent = Intent(context, PipelineService::class.java)
-                        context.startService(intent)
+                        PipelineService.start(context)
                     }
                     callback(true, result.authType)
                 } else {

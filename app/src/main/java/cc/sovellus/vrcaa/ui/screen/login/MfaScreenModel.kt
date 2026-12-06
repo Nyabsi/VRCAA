@@ -17,7 +17,6 @@
 package cc.sovellus.vrcaa.ui.screen.login
 
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +41,7 @@ class MfaScreenModel(
             api.auth.verify(authType, code.value).let { result ->
                 if (result.success) {
                     App.setIsValidSession(true)
-                    val intent = Intent(context, PipelineService::class.java)
-                    context.startService(intent)
+                    PipelineService.start(context)
                     callback(true)
                 } else {
                     code.value = ""
