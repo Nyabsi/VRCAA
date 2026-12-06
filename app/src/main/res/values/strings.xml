@@ -554,4 +554,25 @@
     <string name="avatar_toast_delete_failed">Failed to delete %1$s.</string>
     <string name="edit_dialog_label_name">Name</string>
     <string name="edit_dialog_label_description">Description</string>
+    <string name="world_dropdown_label_edit">Edit</string>
+    <string name="world_dropdown_label_publish">Publish to Labs</string>
+    <string name="world_dropdown_label_unpublish">Unpublish</string>
+    <string name="world_dropdown_label_delete">Delete</string>
+    <string name="world_edit_dialog_title">Edit World</string>
+    <string name="world_edit_dialog_label_capacity">Capacity</string>
+    <string name="world_edit_dialog_label_recommended_capacity">Recommended Capacity</string>
+    <string name="world_publish_dialog_title">Publish World</string>
+    <string name="world_publish_dialog_description">Publish %1$s to Community Labs? You can only publish one world per week.</string>
+    <string name="world_unpublish_dialog_title">Unpublish World</string>
+    <string name="world_unpublish_dialog_description">Unpublish %1$s? It will no longer be public.</string>
+    <string name="world_delete_dialog_title">Delete World</string>
+    <string name="world_delete_dialog_description">Are you sure you want to delete %1$s? The world will be hidden and its files removed. This cannot be undone.</string>
+    <string name="world_toast_updated">Updated %1$s.</string>
+    <string name="world_toast_update_failed">Failed to update %1$s.</string>
+    <string name="world_toast_published">Published %1$s.</string>
+    <string name="world_toast_publish_failed">Failed to publish %1$s.</string>
+    <string name="world_toast_unpublished">Unpublished %1$s.</string>
+    <string name="world_toast_unpublish_failed">Failed to unpublish %1$s.</string>
+    <string name="world_toast_deleted">Deleted %1$s.</string>
+    <string name="world_toast_delete_failed">Failed to delete %1$s.</string>
 </resources>

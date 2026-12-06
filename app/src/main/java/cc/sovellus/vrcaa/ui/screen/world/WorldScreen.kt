@@ -52,11 +52,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cabin
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -100,12 +104,14 @@ import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IFavorites
 import cc.sovellus.vrcaa.api.vrchat.http.models.World
 import cc.sovellus.vrcaa.extension.clickableIf
 import cc.sovellus.vrcaa.helper.TimeHelper
+import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.manager.DatabaseManager
 import cc.sovellus.vrcaa.manager.FavoriteManager
 import cc.sovellus.vrcaa.ui.components.card.WorldCard
 import cc.sovellus.vrcaa.ui.components.dialog.FavoriteDialog
 import cc.sovellus.vrcaa.ui.components.dialog.GenericDialog
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
+import cc.sovellus.vrcaa.ui.components.dialog.WorldEditDialog
 import cc.sovellus.vrcaa.ui.components.layout.InstanceItem
 import cc.sovellus.vrcaa.ui.components.misc.BadgesFromTags
 import cc.sovellus.vrcaa.ui.components.misc.Description
@@ -188,6 +194,10 @@ class WorldScreen(
 
         var isQuickMenuExpanded by remember { mutableStateOf(false) }
         var favoriteDialogShown by remember { mutableStateOf(false) }
+        var editDialogShown by remember { mutableStateOf(false) }
+        var publishDialogShown by remember { mutableStateOf(false) }
+        var deleteDialogShown by remember { mutableStateOf(false) }
+        val currentUser by CacheManager.user.collectAsState()
         var peekUrl by remember { mutableStateOf("") }
         var peekWorldPicture by remember { mutableStateOf(false) }
         val groupMetadata by model.groupMetadata.collectAsState()
@@ -269,6 +279,46 @@ class WorldScreen(
                                 maximumFavorites = FavoriteManager.getMaximumFavoritesForType(IFavorites.FavoriteType.FAVORITE_WORLD),
                                 onDismiss = { favoriteDialogShown = false },
                                 onConfirmation = { favoriteDialogShown = false }
+                            )
+                        }
+
+                        if (editDialogShown) {
+                            WorldEditDialog(
+                                world = world,
+                                onDismiss = { editDialogShown = false },
+                                onConfirmation = { name, description, capacity, recommendedCapacity ->
+                                    editDialogShown = false
+                                    model.updateWorld(world, name, description, capacity, recommendedCapacity)
+                                }
+                            )
+                        }
+
+                        if (publishDialogShown) {
+                            val published = world.releaseStatus == "public"
+                            GenericDialog(
+                                onDismiss = { publishDialogShown = false },
+                                onConfirmation = {
+                                    publishDialogShown = false
+                                    model.togglePublish(world)
+                                },
+                                title = stringResource(if (published) R.string.world_unpublish_dialog_title else R.string.world_publish_dialog_title),
+                                description = stringResource(if (published) R.string.world_unpublish_dialog_description else R.string.world_publish_dialog_description).format(world.name)
+                            )
+                        }
+
+                        if (deleteDialogShown) {
+                            GenericDialog(
+                                onDismiss = { deleteDialogShown = false },
+                                onConfirmation = {
+                                    deleteDialogShown = false
+                                    model.deleteWorld(world) { result ->
+                                        if (result) {
+                                            navigator.pop()
+                                        }
+                                    }
+                                },
+                                title = stringResource(R.string.world_delete_dialog_title),
+                                description = stringResource(R.string.world_delete_dialog_description).format(world.name)
                             )
                         }
 
@@ -439,6 +489,9 @@ class WorldScreen(
                                     var authorIndex = -1
                                     var favoriteIndex = -1
                                     var copyIndex = -1
+                                    var editIndex = -1
+                                    var publishIndex = -1
+                                    var deleteIndex = -1
 
                                     options.add(stringResource(R.string.group_page_dropdown_view_author))
                                     icons.add(Icons.Default.Person)
@@ -455,6 +508,25 @@ class WorldScreen(
                                     options.add(stringResource(R.string.copy_id_label))
                                     icons.add(Icons.Default.ContentCopy)
                                     copyIndex = options.size - 1
+
+                                    if (currentUser.id.isNotEmpty() && currentUser.id == world.authorId) {
+                                        options.add(stringResource(R.string.world_dropdown_label_edit))
+                                        icons.add(Icons.Default.Edit)
+                                        editIndex = options.size - 1
+
+                                        if (world.releaseStatus == "public") {
+                                            options.add(stringResource(R.string.world_dropdown_label_unpublish))
+                                            icons.add(Icons.Default.PublicOff)
+                                        } else {
+                                            options.add(stringResource(R.string.world_dropdown_label_publish))
+                                            icons.add(Icons.Default.Public)
+                                        }
+                                        publishIndex = options.size - 1
+
+                                        options.add(stringResource(R.string.world_dropdown_label_delete))
+                                        icons.add(Icons.Default.Delete)
+                                        deleteIndex = options.size - 1
+                                    }
 
                                     options.forEachIndexed { index, label ->
                                         Row(
@@ -479,6 +551,18 @@ class WorldScreen(
                                                             } else {
                                                                 favoriteDialogShown = true
                                                             }
+                                                        }
+
+                                                        editIndex -> {
+                                                            editDialogShown = true
+                                                        }
+
+                                                        publishIndex -> {
+                                                            publishDialogShown = true
+                                                        }
+
+                                                        deleteIndex -> {
+                                                            deleteDialogShown = true
                                                         }
 
                                                         copyIndex -> {

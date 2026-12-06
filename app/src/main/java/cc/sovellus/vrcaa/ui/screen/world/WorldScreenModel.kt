@@ -143,6 +143,84 @@ class WorldScreenModel(
         }
     }
 
+    private fun replaceWorld(world: World) {
+        val current = mutableState.value
+        if (current is WorldInfoState.Result) {
+            mutableState.value = WorldInfoState.Result(world, current.instances)
+        }
+    }
+
+    fun updateWorld(world: World, name: String, description: String, capacity: Int, recommendedCapacity: Int) {
+        screenModelScope.launch {
+            val result = api.worlds.updateWorld(world.id, name, description, capacity, recommendedCapacity)
+            result?.let { updated ->
+                replaceWorld(world.copy(
+                    name = updated.name,
+                    description = updated.description,
+                    capacity = updated.capacity,
+                    recommendedCapacity = updated.recommendedCapacity
+                ))
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.world_toast_updated).format(updated.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } ?: run {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.world_toast_update_failed).format(world.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun togglePublish(world: World) {
+        screenModelScope.launch {
+            val published = world.releaseStatus == "public"
+            val result = if (published) {
+                api.worlds.unpublishWorld(world.id)
+            } else {
+                api.worlds.publishWorld(world.id)
+            }
+
+            if (result) {
+                replaceWorld(world.copy(releaseStatus = if (published) "private" else "public"))
+                Toast.makeText(
+                    context,
+                    context.getString(if (published) R.string.world_toast_unpublished else R.string.world_toast_published).format(world.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(if (published) R.string.world_toast_unpublish_failed else R.string.world_toast_publish_failed).format(world.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun deleteWorld(world: World, callback: (result: Boolean) -> Unit) {
+        screenModelScope.launch {
+            val result = api.worlds.deleteWorld(world.id)
+            if (result) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.world_toast_deleted).format(world.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.world_toast_delete_failed).format(world.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            callback(result)
+        }
+    }
+
     fun removeFavorite(world: World) {
         screenModelScope.launch {
             val result = FavoriteManager.removeFavorite(IFavorites.FavoriteType.FAVORITE_WORLD, world.id)

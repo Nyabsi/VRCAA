@@ -92,6 +92,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.models.UserGroups
 import cc.sovellus.vrcaa.api.vrchat.http.models.UserNoteUpdate
 import cc.sovellus.vrcaa.api.vrchat.http.models.Users
 import cc.sovellus.vrcaa.api.vrchat.http.models.World
+import cc.sovellus.vrcaa.api.vrchat.http.models.WorldUpdate
 import cc.sovellus.vrcaa.api.vrchat.http.models.Worlds
 import cc.sovellus.vrcaa.base.BaseClient
 import cc.sovellus.vrcaa.extension.authToken
@@ -887,6 +888,104 @@ class HttpClient : BaseClient(), CoroutineScope {
                 else -> {
                     handleExceptions(result)
                     arrayListOf()
+                }
+            }
+        }
+
+        override suspend fun updateWorld(worldId: String, name: String?, description: String?, capacity: Int?, recommendedCapacity: Int?): World? {
+
+            val result = doRequest(
+                method = "PUT",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/worlds/")
+                    append(worldId)
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(WorldUpdate(name, description, capacity, recommendedCapacity))
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return gson.fromJson(result.body, World::class.java)
+                }
+                else -> {
+                    handleExceptions(result)
+                    return null
+                }
+            }
+        }
+
+        override suspend fun deleteWorld(worldId: String): Boolean {
+
+            val result = doRequest(
+                method = "DELETE",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/worlds/")
+                    append(worldId)
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
+        override suspend fun publishWorld(worldId: String): Boolean {
+
+            val result = doRequest(
+                method = "PUT",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/worlds/")
+                    append(worldId)
+                    append("/publish")
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
+        override suspend fun unpublishWorld(worldId: String): Boolean {
+
+            val result = doRequest(
+                method = "DELETE",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/worlds/")
+                    append(worldId)
+                    append("/publish")
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
                 }
             }
         }
