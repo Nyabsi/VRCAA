@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cc.sovellus.vrcaa.api.vrchat.http.models.Friend
 import cc.sovellus.vrcaa.manager.CacheManager
+import cc.sovellus.vrcaa.manager.FavoriteManager
 import cc.sovellus.vrcaa.manager.FriendManager
 import cc.sovellus.vrcaa.ui.screen.friends.FriendsScreenModel.FriendsState
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ class FriendsScreenModel : StateScreenModel<FriendsState>(FriendsState.Init) {
     }
 
     val friends: StateFlow<List<Friend>> = FriendManager.friendsState
+    val favoriteGroups: StateFlow<Map<String, List<FavoriteManager.FavoriteMetadata>>> = FavoriteManager.friendListState
 
     var currentIndex = mutableIntStateOf(0)
 

@@ -60,7 +60,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.http.models.Friend
 import cc.sovellus.vrcaa.helper.StatusHelper
-import cc.sovellus.vrcaa.manager.FavoriteManager
 import cc.sovellus.vrcaa.ui.components.layout.FriendItem
 import cc.sovellus.vrcaa.ui.screen.friends.FriendsScreenModel.FriendsState
 import cc.sovellus.vrcaa.ui.screen.misc.LoadingIndicatorScreen
@@ -95,6 +94,13 @@ class FriendsScreen : Screen {
     fun ShowScreen(model: FriendsScreenModel)
     {
         val friends by model.friends.collectAsStateWithLifecycle()
+        val favorites by model.favoriteGroups.collectAsStateWithLifecycle()
+        val favoriteGroups = favorites.values
+            .map { group -> group.map { it.id }.toSet() }
+            .filter { it.isNotEmpty() }
+            .sortedBy { it.size }
+            .mapIndexed { index, ids -> "group$index" to ids }
+        val favoriteIds = favoriteGroups.flatMap { it.second }.toSet()
 
         val options = stringArrayResource(R.array.friend_selection_options)
         val icons = listOf(Icons.Filled.Star, Icons.Filled.Person, Icons.Filled.Web, Icons.Filled.PersonOff)
@@ -146,203 +152,132 @@ class FriendsScreen : Screen {
             }
 
             when (model.currentIndex.intValue) {
-                0 -> ShowFriendsFavorite(friends)
-                1 -> ShowFriends(friends)
-                2 -> ShowFriendsOnWebsite(friends)
-                3 -> ShowFriendsOffline(friends)
+                0 -> ShowFriendsFavorite(friends, favoriteGroups)
+                1 -> ShowFriends(friends, favoriteGroups, favoriteIds)
+                2 -> ShowFriendsOnWebsite(friends, favoriteGroups, favoriteIds)
+                3 -> ShowFriendsOffline(friends, favoriteGroups, favoriteIds)
+            }
+        }
+    }
+
+    private fun sortByActivity(friends: List<Friend>): List<Friend> {
+        return friends.sortedWith(
+            compareBy(
+                { !it.location.contains("wrld_") },
+                { it.platform.isEmpty() },
+                { StatusHelper.getStatusFromString(it.status) }
+            )
+        )
+    }
+
+    private fun favoriteSections(
+        friends: List<Friend>,
+        favoriteGroups: List<Pair<String, Set<String>>>
+    ): List<Pair<String, List<Friend>>> {
+        return favoriteGroups.map { (tag, ids) ->
+            tag to sortByActivity(friends.filter { ids.contains(it.id) }.distinctBy { it.id })
+        }
+    }
+
+    @Composable
+    fun ShowFriendSections(
+        sections: List<Pair<String, List<Friend>>>
+    ) {
+        if (sections.all { it.second.isEmpty() }) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = stringResource(R.string.result_not_found))
+            }
+        } else {
+            val navigator = LocalNavigator.currentOrThrow
+            LazyColumn(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .padding(1.dp),
+                state = rememberLazyListState()
+            ) {
+                var first = true
+                sections.forEach { (section, members) ->
+                    if (members.isEmpty())
+                        return@forEach
+
+                    if (!first) {
+                        item(key = "divider:$section") {
+                            HorizontalDivider(
+                                color = Color.Gray,
+                                thickness = 0.5.dp
+                            )
+                        }
+                    }
+                    first = false
+
+                    items(members, key = { "$section:${it.id}" }) { friend ->
+                        FriendItem(
+                            friend = friend,
+                            callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
+                        )
+                    }
+                }
             }
         }
     }
 
     @Composable
     fun ShowFriendsFavorite(
-        friends: List<Friend>
+        friends: List<Friend>,
+        favoriteGroups: List<Pair<String, Set<String>>>
     ) {
-        val favoriteFriends = friends.filter { FavoriteManager.isFavorite("friend", it.id) && !it.location.contains("wrld_") && it.platform.isNotEmpty() }
-        val favoriteFriendsInInstances = friends.filter { FavoriteManager.isFavorite("friend", it.id) && it.location.contains("wrld_") && it.platform.isNotEmpty() }
-        val favoriteFriendsOffline = friends.filter { FavoriteManager.isFavorite("friend", it.id) && it.platform.isEmpty() }
-
-        if (favoriteFriends.isEmpty() && favoriteFriendsInInstances.isEmpty() && favoriteFriendsOffline.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(R.string.result_not_found))
-            }
-        } else {
-            val navigator = LocalNavigator.currentOrThrow
-            LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(1.dp),
-                state = rememberLazyListState()
-            ) {
-                items(
-                    favoriteFriendsInInstances.sortedBy { StatusHelper.getStatusFromString(it.status) }) { friend ->
-                    FriendItem(
-                        friend = friend,
-                        callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                    )
-                }
-
-                if (favoriteFriendsInInstances.isNotEmpty()) {
-                    item {
-                        HorizontalDivider(
-                            color = Color.Gray,
-                            thickness = 0.5.dp
-                        )
-                    }
-
-                }
-
-                items(
-                    favoriteFriends.sortedBy { StatusHelper.getStatusFromString(it.status) }) { friend ->
-                    FriendItem(
-                        friend = friend,
-                        callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                    )
-                }
-
-                if (favoriteFriendsOffline.isNotEmpty() && favoriteFriends.isNotEmpty()) {
-                    item {
-                        HorizontalDivider(
-                            color = Color.Gray,
-                            thickness = 0.5.dp
-                        )
-                    }
-                }
-
-                items(
-                    favoriteFriendsOffline.sortedBy { StatusHelper.getStatusFromString(it.status) }) { friend ->
-                    FriendItem(
-                        friend = friend,
-                        callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                    )
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun ShowFriendsOnWebsite(
-        friends: List<Friend>
-    ) {
-        val filteredFriends = friends.filter { !FavoriteManager.isFavorite("friend", it.id) && it.platform == "web" }
-        if (filteredFriends.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(R.string.result_not_found))
-            }
-        } else {
-            val navigator = LocalNavigator.currentOrThrow
-            LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(1.dp),
-                state = rememberLazyListState()
-            ) {
-                items(filteredFriends.sortedBy { StatusHelper.getStatusFromString(it.status)  }) { friend ->
-                    FriendItem(
-                        friend = friend,
-                        callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                    )
-                }
-            }
-        }
+        ShowFriendSections(favoriteSections(friends, favoriteGroups))
     }
 
     @Composable
     fun ShowFriends(
-        friends: List<Friend>
+        friends: List<Friend>,
+        favoriteGroups: List<Pair<String, Set<String>>>,
+        favoriteIds: Set<String>
     ) {
-        val filteredFriends = friends.filter { !FavoriteManager.isFavorite("friend", it.id) && !it.location.contains("wrld_") && it.platform != "web" && it.platform.isNotEmpty() }
-        val filteredFriendsInInstances = friends.filter { !FavoriteManager.isFavorite("friend", it.id) && it.location.contains("wrld_") && it.platform != "web" && it.platform.isNotEmpty() }
+        val filteredFriends = friends.filter { it.platform != "web" && it.platform.isNotEmpty() }
+        val others = filteredFriends.filter { !favoriteIds.contains(it.id) }
 
-        if (filteredFriends.isEmpty() && filteredFriendsInInstances.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(R.string.result_not_found))
-            }
-        } else {
-            val navigator = LocalNavigator.currentOrThrow
-            LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(1.dp),
-                state = rememberLazyListState()
-            ) {
-                if (filteredFriendsInInstances.isNotEmpty())
-                {
-                    items(filteredFriendsInInstances.sortedBy { StatusHelper.getStatusFromString(it.status)  }) { friend ->
-                        FriendItem(
-                            friend = friend,
-                            callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                        )
-                    }
-                    item {
-                        HorizontalDivider(
-                            color = Color.Gray,
-                            thickness = 0.5.dp
-                        )
-                    }
-                    items(filteredFriends.sortedBy { StatusHelper.getStatusFromString(it.status)  }) { friend ->
-                        FriendItem(
-                            friend = friend,
-                            callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                        )
-                    }
-                } else {
-                    items(filteredFriends.sortedBy { StatusHelper.getStatusFromString(it.status)  }) { friend ->
-                        FriendItem(
-                            friend = friend,
-                            callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                        )
-                    }
-                }
+        ShowFriendSections(
+            favoriteSections(filteredFriends, favoriteGroups) + listOf(
+                "instances" to others.filter { it.location.contains("wrld_") }.sortedBy { StatusHelper.getStatusFromString(it.status) },
+                "online" to others.filter { !it.location.contains("wrld_") }.sortedBy { StatusHelper.getStatusFromString(it.status) }
+            )
+        )
+    }
 
-            }
-        }
+    @Composable
+    fun ShowFriendsOnWebsite(
+        friends: List<Friend>,
+        favoriteGroups: List<Pair<String, Set<String>>>,
+        favoriteIds: Set<String>
+    ) {
+        val filteredFriends = friends.filter { it.platform == "web" }
+
+        ShowFriendSections(
+            favoriteSections(filteredFriends, favoriteGroups) + listOf(
+                "web" to filteredFriends.filter { !favoriteIds.contains(it.id) }.sortedBy { StatusHelper.getStatusFromString(it.status) }
+            )
+        )
     }
 
     @Composable
     fun ShowFriendsOffline(
-        friends: List<Friend>
+        friends: List<Friend>,
+        favoriteGroups: List<Pair<String, Set<String>>>,
+        favoriteIds: Set<String>
     ) {
-        val filteredFriends = friends.filter { !FavoriteManager.isFavorite("friend", it.id) && it.platform.isEmpty() }
-        if (filteredFriends.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(R.string.result_not_found))
-            }
-        } else {
-            val navigator = LocalNavigator.currentOrThrow
-            LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(1.dp),
-                state = rememberLazyListState()
-            ) {
-                items(filteredFriends.sortedBy { StatusHelper.getStatusFromString(it.status) }) { friend ->
-                    FriendItem(
-                        friend = friend,
-                        callback = { navigator.parent?.parent?.push(UserProfileScreen(friend.id)) }
-                    )
-                }
-            }
-        }
+        val filteredFriends = friends.filter { it.platform.isEmpty() }
+
+        ShowFriendSections(
+            favoriteSections(filteredFriends, favoriteGroups) + listOf(
+                "offline" to filteredFriends.filter { !favoriteIds.contains(it.id) }.sortedBy { StatusHelper.getStatusFromString(it.status) }
+            )
+        )
     }
 }
