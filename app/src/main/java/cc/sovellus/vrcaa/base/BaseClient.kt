@@ -332,6 +332,7 @@ open class BaseClient {
                     headers = headers,
                     fileUri = fileUri,
                     formFields = formFields,
+                    addWhiteBorder = addWhiteBorder,
                     retryAfterFailure = false,
                     ignoreAuthorization = ignoreAuthorization,
                     skipAuthorizationFailure = skipAuthorizationFailure
