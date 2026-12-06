@@ -47,10 +47,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-@OptIn(ExperimentalAtomicApi::class)
 open class BaseClient {
 
     private val client: OkHttpClient by lazy {
@@ -62,45 +59,43 @@ open class BaseClient {
             .dns(DnsHelper())
             .addInterceptor { chain ->
                 val original = chain.request()
+                val auth = original.tag(AuthorizationSnapshot::class.java)
+                    ?: return@addInterceptor chain.proceed(original)
 
-                if (skipNextAuthorization.load()) {
-                    skipNextAuthorization.exchange(false)
+                val headerName = when (auth.type) {
+                    AuthorizationType.Cookie -> "Cookie"
+                    AuthorizationType.Bearer -> "Authorization"
+                    AuthorizationType.None -> return@addInterceptor chain.proceed(original)
+                }
+
+                if (original.header(headerName) != null) {
                     return@addInterceptor chain.proceed(original)
                 }
 
-                if (authorizationType == AuthorizationType.None || credentials.isEmpty()) {
-                    return@addInterceptor chain.proceed(original)
+                val value = when (auth.type) {
+                    AuthorizationType.Bearer -> "Bearer ${auth.credentials}"
+                    else -> auth.credentials
                 }
 
-                val hasHeader = when (authorizationType) {
-                    AuthorizationType.Cookie ->
-                        original.header("Cookie") != null
-                    AuthorizationType.Bearer ->
-                        original.header("Authorization") != null
-                    else -> false
-                }
-                if (hasHeader) {
-                    return@addInterceptor chain.proceed(original)
-                }
-
-                val builder = original.newBuilder()
-                when (authorizationType) {
-                    AuthorizationType.Cookie ->
-                        builder.addHeader("Cookie", credentials)
-                    AuthorizationType.Bearer ->
-                        builder.addHeader("Authorization", "Bearer $credentials")
-                    else -> {}
-                }
-
-                chain.proceed(builder.build())
+                chain.proceed(original.newBuilder().addHeader(headerName, value).build())
             }
             .build()
     }
 
-    @Volatile private var credentials: String = ""
-    private var authorizationType: AuthorizationType = AuthorizationType.None
-    private var skipAuthNextFailure: AtomicBoolean = AtomicBoolean(false)
-    private var skipNextAuthorization: AtomicBoolean = AtomicBoolean(false)
+    private data class AuthorizationSnapshot(val type: AuthorizationType, val credentials: String)
+
+    @Volatile private var authorizationState: AuthorizationSnapshot =
+        AuthorizationSnapshot(AuthorizationType.None, "")
+
+    protected val currentCredentials: String
+        get() = authorizationState.credentials
+
+    private fun snapshotAuthorization(ignoreAuthorization: Boolean): AuthorizationSnapshot? {
+        val state = authorizationState
+        if (ignoreAuthorization || state.type == AuthorizationType.None || state.credentials.isEmpty())
+            return null
+        return state
+    }
 
     // TODO: add new response types, when required.
     sealed class Result {
@@ -125,7 +120,9 @@ open class BaseClient {
 
     private suspend fun handleRequest(
         response: Response,
-        responseBody: String
+        responseBody: String,
+        auth: AuthorizationSnapshot?,
+        skipAuthorizationFailure: Boolean
     ): Result {
         return when (response.code) {
             200 -> Result.Succeeded(response, responseBody)
@@ -133,11 +130,9 @@ open class BaseClient {
             429 -> Result.RateLimited
             400 -> Result.InvalidRequest(responseBody)
             401 -> {
-                if (skipAuthNextFailure.load()) {
-                    skipAuthNextFailure.exchange(false)
-                    return Result.Unauthorized
+                if (!skipAuthorizationFailure) {
+                    onAuthorizationFailure(auth?.credentials.orEmpty())
                 }
-                onAuthorizationFailure()
                 Result.Unauthorized
             }
             403 -> Result.Forbidden
@@ -160,174 +155,52 @@ open class BaseClient {
         val type: MediaType = "application/json; charset=utf-8".toMediaType()
         val requestBody: RequestBody = body?.toRequestBody(type) ?: RequestBody.EMPTY
 
-        if (ignoreAuthorization)
-           skipNextAuthorization.exchange(true)
-        if (skipAuthorizationFailure)
-            skipAuthNextFailure.exchange(true)
-
         return try {
-             when (method) {
-                "GET" -> {
+            val builder = Request.Builder()
+                .headers(headers = headers)
+                .url(url)
 
-                    val request = Request.Builder()
-                        .headers(headers = headers)
-                        .url(url)
-                        .get()
-                        .build()
-
-                    val response = client.newCall(request).await()
-                    val responseBody = response.body.string()
-
-                    if (App.isNetworkLoggingEnabled()) {
-                        DebugManager.addDebugMetadata(
-                            DebugManager.DebugMetadataData(
-                                type = DebugManager.DebugType.DEBUG_TYPE_HTTP,
-                                url = url,
-                                methodType = "GET",
-                                code = response.code,
-                                payload = responseBody
-                            )
-                        )
-                    }
-
-                    val result = handleRequest(response, responseBody)
-
-                    if (result == Result.Unauthorized && retryAfterFailure) {
-                        return doRequest(
-                            method = method,
-                            url = url,
-                            headers = headers,
-                            body = body,
-                            retryAfterFailure = false,
-                            ignoreAuthorization = ignoreAuthorization,
-                            skipAuthorizationFailure = skipAuthorizationFailure
-                        )
-                    }
-
-                    return result
-                }
-
-                "POST" -> {
-                    val request = Request.Builder()
-                        .headers(headers = headers)
-                        .url(url)
-                        .post(requestBody)
-                        .build()
-
-                    val response = client.newCall(request).await()
-                    val responseBody = response.body?.string().toString()
-
-                    if (App.isNetworkLoggingEnabled()) {
-                        DebugManager.addDebugMetadata(
-                            DebugManager.DebugMetadataData(
-                                type = DebugManager.DebugType.DEBUG_TYPE_HTTP,
-                                url = url,
-                                methodType = "POST",
-                                code = response.code,
-                                payload = responseBody
-                            )
-                        )
-                    }
-
-                    val result = handleRequest(response, responseBody)
-
-                    if (result == Result.Unauthorized && retryAfterFailure) {
-                        return doRequest(
-                            method = method,
-                            url = url,
-                            headers = headers,
-                            body = body,
-                            retryAfterFailure = false,
-                            ignoreAuthorization = ignoreAuthorization,
-                            skipAuthorizationFailure = skipAuthorizationFailure
-                        )
-                    }
-
-                    return result
-                }
-
-                "PUT" -> {
-                    val request = Request.Builder()
-                        .headers(headers = headers)
-                        .url(url)
-                        .put(requestBody)
-                        .build()
-
-                    val response = client.newCall(request).await()
-                    val responseBody = response.body?.string().toString()
-
-                    if (App.isNetworkLoggingEnabled()) {
-                        DebugManager.addDebugMetadata(
-                            DebugManager.DebugMetadataData(
-                                type = DebugManager.DebugType.DEBUG_TYPE_HTTP,
-                                url = url,
-                                methodType = "PUT",
-                                code = response.code,
-                                payload = responseBody
-                            )
-                        )
-                    }
-
-                    val result = handleRequest(response, responseBody)
-
-                    if (result == Result.Unauthorized && retryAfterFailure) {
-                        return doRequest(
-                            method = method,
-                            url = url,
-                            headers = headers,
-                            body = body,
-                            retryAfterFailure = false,
-                            ignoreAuthorization = ignoreAuthorization,
-                            skipAuthorizationFailure = skipAuthorizationFailure
-                        )
-                    }
-
-                    return result
-                }
-
-                "DELETE" -> {
-                    val request = Request.Builder()
-                        .headers(headers = headers)
-                        .url(url)
-                        .delete(requestBody)
-                        .build()
-
-                    val response = client.newCall(request).await()
-                    val responseBody = response.body?.string().toString()
-
-                    if (App.isNetworkLoggingEnabled()) {
-                        DebugManager.addDebugMetadata(
-                            DebugManager.DebugMetadataData(
-                                type = DebugManager.DebugType.DEBUG_TYPE_HTTP,
-                                url = url,
-                                methodType = "DELETE",
-                                code = response.code,
-                                payload = responseBody
-                            )
-                        )
-                    }
-
-                    val result = handleRequest(response, responseBody)
-
-                    if (result == Result.Unauthorized && retryAfterFailure) {
-                        return doRequest(
-                            method = method,
-                            url = url,
-                            headers = headers,
-                            body = body,
-                            retryAfterFailure = false,
-                            ignoreAuthorization = ignoreAuthorization,
-                            skipAuthorizationFailure = skipAuthorizationFailure
-                        )
-                    }
-
-                    return result
-                }
-
-                else -> {
-                    Result.UnknownMethod
-                }
+            when (method) {
+                "GET" -> builder.get()
+                "POST" -> builder.post(requestBody)
+                "PUT" -> builder.put(requestBody)
+                "DELETE" -> builder.delete(requestBody)
+                else -> return Result.UnknownMethod
             }
+
+            val auth = snapshotAuthorization(ignoreAuthorization)
+            builder.tag(AuthorizationSnapshot::class.java, auth)
+
+            val response = client.newCall(builder.build()).await()
+            val responseBody = response.body.string()
+
+            if (App.isNetworkLoggingEnabled()) {
+                DebugManager.addDebugMetadata(
+                    DebugManager.DebugMetadataData(
+                        type = DebugManager.DebugType.DEBUG_TYPE_HTTP,
+                        url = url,
+                        methodType = method,
+                        code = response.code,
+                        payload = responseBody
+                    )
+                )
+            }
+
+            val result = handleRequest(response, responseBody, auth, skipAuthorizationFailure)
+
+            if (result == Result.Unauthorized && retryAfterFailure) {
+                return doRequest(
+                    method = method,
+                    url = url,
+                    headers = headers,
+                    body = body,
+                    retryAfterFailure = false,
+                    ignoreAuthorization = ignoreAuthorization,
+                    skipAuthorizationFailure = skipAuthorizationFailure
+                )
+            }
+
+            result
         } catch (_: UnknownHostException) {
             Result.NoInternet
         } catch (_: SocketException) {
@@ -353,11 +226,6 @@ open class BaseClient {
         ignoreAuthorization: Boolean = false,
         skipAuthorizationFailure: Boolean = false
     ): Result {
-
-        if (ignoreAuthorization)
-            skipNextAuthorization.exchange(true)
-        if (skipAuthorizationFailure)
-            skipAuthNextFailure.exchange(true)
 
         return try {
             val multipartBuilder = MultipartBody.Builder().setType(MultipartBody.FORM)
@@ -431,10 +299,13 @@ open class BaseClient {
             processedBitmap.recycle()
             finalBitmap.recycle()
 
+            val auth = snapshotAuthorization(ignoreAuthorization)
+
             val request = Request.Builder()
                 .headers(headers)
                 .url(url)
                 .post(multipartBuilder.build())
+                .tag(AuthorizationSnapshot::class.java, auth)
                 .build()
 
             val response = client.newCall(request).await()
@@ -452,7 +323,7 @@ open class BaseClient {
                 )
             }
 
-            val result = handleRequest(response, responseBody)
+            val result = handleRequest(response, responseBody, auth, skipAuthorizationFailure)
 
             if (result == Result.Unauthorized && retryAfterFailure) {
                 return doRequestUpload(
@@ -480,10 +351,9 @@ open class BaseClient {
         }
     }
 
-    protected open suspend fun onAuthorizationFailure() { }
+    protected open suspend fun onAuthorizationFailure(failedCredentials: String) { }
 
     fun setAuthorization(type: AuthorizationType, credentials: String) {
-        this.credentials = credentials
-        this.authorizationType = type
+        authorizationState = AuthorizationSnapshot(type, credentials)
     }
 }
