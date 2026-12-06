@@ -48,7 +48,7 @@ import com.bumptech.glide.integration.compose.placeholder
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun GridItem(
-    name: String, url: String, count: Int?, onClick: () -> Unit
+    name: String, url: String?, count: Int?, onClick: () -> Unit
 ) {
     val configuration = LocalWindowInfo.current.containerDpSize
     val maxItemWidth = (configuration.width * 0.5f).coerceIn(166.dp, 280.dp)

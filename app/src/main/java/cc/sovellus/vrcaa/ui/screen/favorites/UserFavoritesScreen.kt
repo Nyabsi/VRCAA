@@ -231,7 +231,7 @@ class UserFavoritesScreen(
                         onEdit = {}
                     ) {
                         items(item.value) {
-                            RowItem(name = it.name, url = it.thumbnailImageUrl) {
+                            RowItem(name = it.name, url = it.thumbnailImageUrl ?: it.imageUrl ?: "") {
                                 if (it.name != "???") {
                                     navigator.push(UserAvatarScreen(it))
                                 }

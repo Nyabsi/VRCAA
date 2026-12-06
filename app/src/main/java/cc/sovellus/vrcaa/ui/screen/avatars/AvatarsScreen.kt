@@ -157,7 +157,7 @@ class AvatarsScreen : Screen {
                                 val avatar = avatars[it]
                                 GridItem(
                                     name = avatar.name,
-                                    url = avatar.thumbnailImageUrl,
+                                    url = avatar.thumbnailImageUrl ?: avatar.imageUrl,
                                     count = null
                                 ) {
                                     navigator.push(AvatarScreen(avatar.id))

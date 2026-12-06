@@ -35,7 +35,7 @@ data class Avatar(
     @SerializedName("id")
     var id: String = "",
     @SerializedName("imageUrl")
-    var imageUrl: String = "",
+    var imageUrl: String? = null,
     @SerializedName("listingDate")
     var listingDate: Any = Any(),
     @SerializedName("name")
@@ -51,7 +51,7 @@ data class Avatar(
     @SerializedName("tags")
     var tags: List<String> = listOf(),
     @SerializedName("thumbnailImageUrl")
-    var thumbnailImageUrl: String = "",
+    var thumbnailImageUrl: String? = null,
     @SerializedName("unityPackages")
     var unityPackages: List<UnityPackage> = listOf(),
     @SerializedName("updated_at")

@@ -257,7 +257,7 @@ class AvatarScreen(
                             avatar.id,
                             "",
                             avatar.name,
-                            avatar.thumbnailImageUrl
+                            avatar.thumbnailImageUrl ?: avatar.imageUrl ?: ""
                         ),
                         groupMetadata = groupMetadata,
                         maximumFavorites = FavoriteManager.getMaximumFavoritesForType(IFavorites.FavoriteType.FAVORITE_AVATAR),
