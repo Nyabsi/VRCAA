@@ -102,6 +102,8 @@ import dev.turingcomplete.kotlinonetimepassword.GoogleAuthenticator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import net.thauvin.erik.urlencoder.UrlEncoderUtil
@@ -121,20 +123,25 @@ class HttpClient : BaseClient(), CoroutineScope {
 
     private var reAuthorizationFailureCount: Int = 0
 
-    override suspend fun onAuthorizationFailure() {
-        setAuthorization(AuthorizationType.Cookie, preferences.twoFactorToken)
+    private val reAuthorizationMutex = Mutex()
 
-        if (reAuthorizationFailureCount <= Config.MAX_TOKEN_REFRESH_ATTEMPT) {
-            async {
-                api.auth.login(
-                    preferences.userCredentials.first,
-                    preferences.userCredentials.second
-                )
-            }.await()
-            reAuthorizationFailureCount++
-        } else {
-            setAuthorization(AuthorizationType.Cookie, "")
-            listener?.onSessionInvalidate()
+    override suspend fun onAuthorizationFailure(failedCredentials: String) {
+        reAuthorizationMutex.withLock {
+            if (currentCredentials != failedCredentials)
+                return
+
+            if (reAuthorizationFailureCount <= Config.MAX_TOKEN_REFRESH_ATTEMPT) {
+                async {
+                    api.auth.login(
+                        preferences.userCredentials.first,
+                        preferences.userCredentials.second
+                    )
+                }.await()
+                reAuthorizationFailureCount++
+            } else {
+                setAuthorization(AuthorizationType.Cookie, "")
+                listener?.onSessionInvalidate()
+            }
         }
     }
 
@@ -215,6 +222,10 @@ class HttpClient : BaseClient(), CoroutineScope {
                 .add("Authorization", "Basic $token")
                 .add("User-Agent", Config.API_USER_AGENT)
 
+            val twoFactorCookie = preferences.twoFactorToken.substringBefore(';').trim()
+            if (twoFactorCookie.isNotEmpty())
+                headers.add("Cookie", twoFactorCookie)
+
             val result = doRequest(
                 method = "GET",
                 url = buildString {
@@ -224,6 +235,7 @@ class HttpClient : BaseClient(), CoroutineScope {
                 headers = headers.build(),
                 body = null,
                 retryAfterFailure = false,
+                ignoreAuthorization = true,
                 skipAuthorizationFailure = true
             )
 
