@@ -24,7 +24,7 @@ interface IWorlds {
     suspend fun fetchWorldsByName(query: String, sort: String, tags: List<String>, notags: List<String>, n: Int = 100, offset: Int = 0): ArrayList<World>
     suspend fun fetchWorldsByAuthorId(userId: String, private: Boolean, n: Int = 100, offset: Int = 0, worlds: ArrayList<World> = arrayListOf()): ArrayList<World>
     suspend fun fetchWorldByWorldId(worldId: String): World?
-    suspend fun updateWorld(worldId: String, name: String?, description: String?, capacity: Int?, recommendedCapacity: Int?): World?
+    suspend fun updateWorld(worldId: String, name: String?, description: String?, capacity: Int?, recommendedCapacity: Int?, tags: List<String>?): World?
     suspend fun deleteWorld(worldId: String): Boolean
     suspend fun publishWorld(worldId: String): Boolean
     suspend fun unpublishWorld(worldId: String): Boolean

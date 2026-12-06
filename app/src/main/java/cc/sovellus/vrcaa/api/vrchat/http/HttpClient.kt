@@ -894,7 +894,7 @@ class HttpClient : BaseClient(), CoroutineScope {
             }
         }
 
-        override suspend fun updateWorld(worldId: String, name: String?, description: String?, capacity: Int?, recommendedCapacity: Int?): World? {
+        override suspend fun updateWorld(worldId: String, name: String?, description: String?, capacity: Int?, recommendedCapacity: Int?, tags: List<String>?): World? {
 
             val result = doRequest(
                 method = "PUT",
@@ -904,7 +904,7 @@ class HttpClient : BaseClient(), CoroutineScope {
                     append(worldId)
                 },
                 headers = GENERIC_HEADER,
-                body = gson.toJson(WorldUpdate(name, description, capacity, recommendedCapacity))
+                body = gson.toJson(WorldUpdate(name, description, capacity, recommendedCapacity, tags))
             )
 
             when (result) {
@@ -1446,7 +1446,7 @@ class HttpClient : BaseClient(), CoroutineScope {
             }
         }
 
-        override suspend fun updateAvatar(avatarId: String, name: String?, description: String?, releaseStatus: String?): Avatar? {
+        override suspend fun updateAvatar(avatarId: String, name: String?, description: String?, releaseStatus: String?, tags: List<String>?): Avatar? {
 
             val result = doRequest(
                 method = "PUT",
@@ -1456,7 +1456,7 @@ class HttpClient : BaseClient(), CoroutineScope {
                     append(avatarId)
                 },
                 headers = GENERIC_HEADER,
-                body = gson.toJson(AvatarUpdate(name, description, releaseStatus))
+                body = gson.toJson(AvatarUpdate(name, description, releaseStatus, tags))
             )
 
             when (result) {

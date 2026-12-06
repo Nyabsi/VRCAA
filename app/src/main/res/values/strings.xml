@@ -545,7 +545,6 @@
     <string name="activity_peek_no_url_handler">No app available to open the URL.</string>
     <string name="avatar_dropdown_label_edit">Edit</string>
     <string name="avatar_dropdown_label_delete">Delete</string>
-    <string name="avatar_edit_dialog_title">Edit Avatar</string>
     <string name="avatar_delete_dialog_title">Delete Avatar</string>
     <string name="avatar_delete_dialog_description">Are you sure you want to delete %1$s? The avatar will be hidden and its files removed. This cannot be undone.</string>
     <string name="avatar_toast_updated">Updated %1$s.</string>
@@ -554,11 +553,11 @@
     <string name="avatar_toast_delete_failed">Failed to delete %1$s.</string>
     <string name="edit_dialog_label_name">Name</string>
     <string name="edit_dialog_label_description">Description</string>
+    <string name="edit_dialog_label_visibility">Visibility</string>
     <string name="world_dropdown_label_edit">Edit</string>
     <string name="world_dropdown_label_publish">Publish to Labs</string>
     <string name="world_dropdown_label_unpublish">Unpublish</string>
     <string name="world_dropdown_label_delete">Delete</string>
-    <string name="world_edit_dialog_title">Edit World</string>
     <string name="world_edit_dialog_label_capacity">Capacity</string>
     <string name="world_edit_dialog_label_recommended_capacity">Recommended Capacity</string>
     <string name="world_publish_dialog_title">Publish World</string>
@@ -585,6 +584,7 @@
     <string name="content_tag_violence">Graphic Violence</string>
     <string name="content_tag_gore">Excessive Gore</string>
     <string name="content_tag_horror">Extreme Horror</string>
+    <string name="edit_dialog_label_content_tags">Content Warnings</string>
     <string name="language_dialog_title">Add Languages</string>
     <string name="language_dialog_remaining">You can add %1$d more</string>
     <string name="language_dialog_search">Search</string>

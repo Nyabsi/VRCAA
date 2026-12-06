@@ -21,6 +21,6 @@ import cc.sovellus.vrcaa.api.vrchat.http.models.Avatar
 interface IAvatars {
     suspend fun selectAvatarById(avatarId: String): Boolean
     suspend fun fetchAvatarById(avatarId: String): Avatar?
-    suspend fun updateAvatar(avatarId: String, name: String?, description: String?, releaseStatus: String?): Avatar?
+    suspend fun updateAvatar(avatarId: String, name: String?, description: String?, releaseStatus: String?, tags: List<String>?): Avatar?
     suspend fun deleteAvatar(avatarId: String): Boolean
 }

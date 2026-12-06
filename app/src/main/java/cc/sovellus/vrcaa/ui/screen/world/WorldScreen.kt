@@ -46,7 +46,9 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cabin
@@ -62,24 +64,33 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MultiChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +102,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -103,6 +115,7 @@ import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IFavorites
 import cc.sovellus.vrcaa.api.vrchat.http.models.World
 import cc.sovellus.vrcaa.extension.clickableIf
+import cc.sovellus.vrcaa.helper.ContentHelper
 import cc.sovellus.vrcaa.helper.TimeHelper
 import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.manager.DatabaseManager
@@ -111,7 +124,6 @@ import cc.sovellus.vrcaa.ui.components.card.WorldCard
 import cc.sovellus.vrcaa.ui.components.dialog.FavoriteDialog
 import cc.sovellus.vrcaa.ui.components.dialog.GenericDialog
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
-import cc.sovellus.vrcaa.ui.components.dialog.WorldEditDialog
 import cc.sovellus.vrcaa.ui.components.layout.InstanceItem
 import cc.sovellus.vrcaa.ui.components.misc.BadgesFromTags
 import cc.sovellus.vrcaa.ui.components.misc.Description
@@ -127,6 +139,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.launch
 
 class WorldScreen(
     private val worldId: String,
@@ -283,14 +296,169 @@ class WorldScreen(
                         }
 
                         if (editDialogShown) {
-                            WorldEditDialog(
-                                world = world,
-                                onDismiss = { editDialogShown = false },
-                                onConfirmation = { name, description, capacity, recommendedCapacity ->
-                                    editDialogShown = false
-                                    model.updateWorld(world, name, description, capacity, recommendedCapacity)
+                            val editSheetState = rememberModalBottomSheetState()
+                            val editScope = rememberCoroutineScope()
+                            val editName = remember { mutableStateOf(world.name) }
+                            val editDescription = remember { mutableStateOf(world.description) }
+                            val editCapacity = remember { mutableStateOf(world.capacity.toString()) }
+                            val editRecommendedCapacity = remember { mutableStateOf(world.recommendedCapacity.toString()) }
+                            val editContentTags = remember { mutableStateListOf<String>().apply { addAll(ContentHelper.selectedContentTags(world.tags)) } }
+                            val capacityValue = editCapacity.value.toIntOrNull()
+                            val recommendedCapacityValue = editRecommendedCapacity.value.toIntOrNull()
+
+                            ModalBottomSheet(
+                                onDismissRequest = { editDialogShown = false },
+                                sheetState = editSheetState
+                            ) {
+                                LazyColumn {
+                                    item {
+                                        ListItem(leadingContent = {
+                                            OutlinedButton(onClick = {
+                                                editDialogShown = false
+                                            }) {
+                                                Text(stringResource(R.string.profile_edit_dialog_button_cancel))
+                                            }
+                                        }, trailingContent = {
+                                            Button(
+                                                enabled = editName.value.isNotBlank() && capacityValue != null && capacityValue in 1..40 && recommendedCapacityValue != null && recommendedCapacityValue in 1..capacityValue,
+                                                onClick = {
+                                                    model.updateWorld(world, editName.value.trim(), editDescription.value, capacityValue ?: world.capacity, recommendedCapacityValue ?: world.recommendedCapacity, editContentTags.toList())
+                                                    editScope.launch {
+                                                        editSheetState.hide()
+                                                    }.invokeOnCompletion {
+                                                        editDialogShown = false
+                                                    }
+                                                }
+                                            ) {
+                                                Text(stringResource(R.string.profile_edit_dialog_button_apply))
+                                            }
+                                        }, headlineContent = { })
+                                    }
+
+                                    item {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(
+                                                    text = stringResource(R.string.edit_dialog_label_name),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            },
+                                            supportingContent = {
+                                                OutlinedTextField(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(),
+                                                    value = editName.value,
+                                                    onValueChange = { editName.value = it },
+                                                    singleLine = true
+                                                )
+                                            }
+                                        )
+                                    }
+
+                                    item {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(
+                                                    text = stringResource(R.string.edit_dialog_label_description),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            },
+                                            supportingContent = {
+                                                OutlinedTextField(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(),
+                                                    value = editDescription.value,
+                                                    onValueChange = { editDescription.value = it },
+                                                    minLines = 4
+                                                )
+                                            }
+                                        )
+                                    }
+
+                                    item {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(
+                                                    text = stringResource(R.string.world_edit_dialog_label_capacity),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            },
+                                            supportingContent = {
+                                                OutlinedTextField(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(),
+                                                    value = editCapacity.value,
+                                                    onValueChange = { editCapacity.value = it.filter { c -> c.isDigit() } },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    singleLine = true
+                                                )
+                                            }
+                                        )
+                                    }
+
+                                    item {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(
+                                                    text = stringResource(R.string.world_edit_dialog_label_recommended_capacity),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            },
+                                            supportingContent = {
+                                                OutlinedTextField(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(),
+                                                    value = editRecommendedCapacity.value,
+                                                    onValueChange = { editRecommendedCapacity.value = it.filter { c -> c.isDigit() } },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    singleLine = true
+                                                )
+                                            }
+                                        )
+                                    }
+
+                                    item {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(
+                                                    text = stringResource(R.string.edit_dialog_label_content_tags),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            },
+                                            supportingContent = {
+                                                Column {
+                                                    ContentHelper.contentTags.forEach { (tag, label) ->
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .toggleable(
+                                                                    value = tag in editContentTags,
+                                                                    onValueChange = { checked ->
+                                                                        if (checked) editContentTags.add(tag) else editContentTags.remove(tag)
+                                                                    }
+                                                                ),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Checkbox(checked = tag in editContentTags, onCheckedChange = null)
+                                                            Text(text = stringResource(label))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
-                            )
+                            }
                         }
 
                         if (publishDialogShown) {

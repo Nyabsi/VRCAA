@@ -24,6 +24,7 @@ import cc.sovellus.vrcaa.App
 import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IFavorites
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatar
+import cc.sovellus.vrcaa.helper.ContentHelper
 import cc.sovellus.vrcaa.manager.ApiManager.api
 import cc.sovellus.vrcaa.manager.FavoriteManager
 import kotlinx.coroutines.flow.StateFlow
@@ -78,9 +79,10 @@ class AvatarScreenModel(
         }
     }
 
-    fun updateAvatar(name: String, description: String, releaseStatus: String) {
+    fun updateAvatar(name: String, description: String, releaseStatus: String, contentTags: List<String>) {
         screenModelScope.launch {
-            val result = api.avatars.updateAvatar(avatarId, name, description, releaseStatus)
+            val tags = ContentHelper.replaceContentTags(avatar.tags, contentTags)
+            val result = api.avatars.updateAvatar(avatarId, name, description, releaseStatus, tags)
             result?.let { avtr ->
                 avatar = avtr
                 mutableState.value = AvatarState.Result(avtr)

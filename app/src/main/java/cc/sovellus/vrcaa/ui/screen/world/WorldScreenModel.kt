@@ -30,6 +30,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IFavorites
 import cc.sovellus.vrcaa.api.vrchat.http.models.Friend
 import cc.sovellus.vrcaa.api.vrchat.http.models.Instance
 import cc.sovellus.vrcaa.api.vrchat.http.models.World
+import cc.sovellus.vrcaa.helper.ContentHelper
 import cc.sovellus.vrcaa.helper.LocationHelper
 import cc.sovellus.vrcaa.manager.ApiManager.api
 import cc.sovellus.vrcaa.manager.FavoriteManager
@@ -150,15 +151,17 @@ class WorldScreenModel(
         }
     }
 
-    fun updateWorld(world: World, name: String, description: String, capacity: Int, recommendedCapacity: Int) {
+    fun updateWorld(world: World, name: String, description: String, capacity: Int, recommendedCapacity: Int, contentTags: List<String>) {
         screenModelScope.launch {
-            val result = api.worlds.updateWorld(world.id, name, description, capacity, recommendedCapacity)
+            val tags = ContentHelper.replaceContentTags(world.tags, contentTags)
+            val result = api.worlds.updateWorld(world.id, name, description, capacity, recommendedCapacity, tags)
             result?.let { updated ->
                 replaceWorld(world.copy(
                     name = updated.name,
                     description = updated.description,
                     capacity = updated.capacity,
-                    recommendedCapacity = updated.recommendedCapacity
+                    recommendedCapacity = updated.recommendedCapacity,
+                    tags = updated.tags
                 ))
                 Toast.makeText(
                     context,

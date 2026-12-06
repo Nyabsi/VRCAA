@@ -27,5 +27,7 @@ data class WorldUpdate(
     @SerializedName("capacity")
     val capacity: Int? = null,
     @SerializedName("recommendedCapacity")
-    val recommendedCapacity: Int? = null
+    val recommendedCapacity: Int? = null,
+    @SerializedName("tags")
+    val tags: List<String>? = null
 )

@@ -25,5 +25,7 @@ data class AvatarUpdate(
     @SerializedName("description")
     val description: String? = null,
     @SerializedName("releaseStatus")
-    val releaseStatus: String? = null
+    val releaseStatus: String? = null,
+    @SerializedName("tags")
+    val tags: List<String>? = null
 )
