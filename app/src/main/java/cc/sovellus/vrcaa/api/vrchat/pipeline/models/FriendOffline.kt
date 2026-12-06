@@ -23,5 +23,5 @@ data class FriendOffline(
     @SerializedName("userId")
     val userId: String,
     @SerializedName("platform")
-    val platform: String
+    val platform: String?
 )

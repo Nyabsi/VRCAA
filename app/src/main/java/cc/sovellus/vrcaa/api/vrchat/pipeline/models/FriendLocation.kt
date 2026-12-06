@@ -26,7 +26,7 @@ data class FriendLocation(
     @SerializedName("location")
     val location: String,
     @SerializedName("travelingToLocation")
-    val travelingToLocation: String,
+    val travelingToLocation: String?,
     @SerializedName("user")
     val user: PartialFriend,
     @SerializedName("userId")
@@ -36,5 +36,5 @@ data class FriendLocation(
     @SerializedName("worldId")
     val worldId: String,
     @SerializedName("platform")
-    var platform: String = ""
+    var platform: String? = ""
 )

@@ -93,7 +93,9 @@ class PipelineService : Service(), CoroutineScope {
                     val update = msg.obj as FriendOnline
                     val friend = FriendManager.getFriend(update.userId)
 
-                    if (friend != null && (friend.platform.isEmpty() || friend.platform == "web") && friend.location == "offline") {
+                    val friendPlatform: String? = friend?.platform
+
+                    if (friend != null && (friendPlatform.isNullOrEmpty() || friendPlatform == "web") && friend.location == "offline") {
                         val feed = FeedManager.Feed(FeedManager.FeedType.FRIEND_FEED_ONLINE).apply {
                             friendId = update.userId
                             friendName = update.user.displayName
@@ -116,7 +118,7 @@ class PipelineService : Service(), CoroutineScope {
 
                         FeedManager.addFeed(feed)
                         FriendManager.updateFriend(update.user)
-                        FriendManager.updatePlatform(update.userId, update.platform)
+                        FriendManager.updatePlatform(update.userId, update.platform.orEmpty())
                         FriendManager.updateLocation(update.userId, update.location)
                     }
                 }
@@ -126,7 +128,9 @@ class PipelineService : Service(), CoroutineScope {
                     val update = msg.obj as FriendOffline
                     val friend = FriendManager.getFriend(update.userId)
 
-                    if (friend != null && friend.platform.isNotEmpty() && friend.location != "offline") {
+                    val friendPlatform: String? = friend?.platform
+
+                    if (friend != null && !friendPlatform.isNullOrEmpty() && friend.location != "offline") {
                         val feed = FeedManager.Feed(FeedManager.FeedType.FRIEND_FEED_OFFLINE).apply {
                             friendId = friend.id
                             friendName = friend.displayName
@@ -150,7 +154,7 @@ class PipelineService : Service(), CoroutineScope {
                         FeedManager.addFeed(feed)
 
                         FriendManager.updateLocation(update.userId, "offline")
-                        FriendManager.updatePlatform(update.userId, update.platform)
+                        FriendManager.updatePlatform(update.userId, update.platform.orEmpty())
                     }
                 }
 
@@ -164,7 +168,7 @@ class PipelineService : Service(), CoroutineScope {
 
                     // if "friend.travelingToLocation" is not empty, it means friend is currently travelling.
                     // We want to show it only once, so only show when the travelling is done.
-                    if (update.travelingToLocation.isEmpty() && update.world != null && friend?.location != update.location)
+                    if (update.travelingToLocation.isNullOrEmpty() && update.world != null && friend?.location != update.location)
                     {
                         if (NotificationHelper.isOnWhitelist(update.userId) &&
                             NotificationHelper.isIntentEnabled(
@@ -392,7 +396,7 @@ class PipelineService : Service(), CoroutineScope {
                     */
 
                     FriendManager.updateFriend(update.user)
-                    FriendManager.updatePlatform(update.userId, update.platform)
+                    FriendManager.updatePlatform(update.userId, update.platform.orEmpty())
                 }
 
                 is Notification -> {

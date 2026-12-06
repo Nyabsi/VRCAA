@@ -25,5 +25,5 @@ data class FriendActive(
     @SerializedName("userId")
     val userId: String,
     @SerializedName("platform")
-    var platform: String = ""
+    var platform: String? = ""
 )
