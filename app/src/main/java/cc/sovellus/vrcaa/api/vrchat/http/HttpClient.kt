@@ -1683,6 +1683,30 @@ class HttpClient : BaseClient(), CoroutineScope {
 
     val files = object : IFiles {
 
+        override suspend fun deleteFile(fileId: String): Boolean {
+
+            val result = doRequest(
+                method = "DELETE",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/file/")
+                    append(fileId)
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
         override suspend fun fetchMetadataByFileId(fileId: String): FileMetadata? {
 
             val result = doRequest(
@@ -2112,7 +2136,7 @@ class HttpClient : BaseClient(), CoroutineScope {
             }
         }
 
-        override suspend fun deletePrint(printId: String): Print? {
+        override suspend fun deletePrint(printId: String): Boolean {
 
             val result = doRequest(
                 method = "DELETE",
@@ -2125,19 +2149,13 @@ class HttpClient : BaseClient(), CoroutineScope {
                 body = null
             )
 
-            return when (result) {
+            when (result) {
                 is Result.Succeeded -> {
-                    gson.fromJson(result.body, Print::class.java)
-                }
-                is Result.NotModified -> {
-                    null
-                }
-                is Result.Forbidden -> {
-                    null
+                    return true
                 }
                 else -> {
                     handleExceptions(result)
-                    null
+                    return false
                 }
             }
         }
@@ -2184,6 +2202,30 @@ class HttpClient : BaseClient(), CoroutineScope {
     }
 
     val inventory = object : IInventory {
+        override suspend fun deleteInventoryItem(inventoryItemId: String): Boolean {
+
+            val result = doRequest(
+                method = "DELETE",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/inventory/")
+                    append(inventoryItemId)
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
         override tailrec suspend fun fetchInventory(
             type: IInventory.PropType,
             tags: List<String>,

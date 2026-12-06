@@ -135,6 +135,7 @@ class IconGalleryScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
 
         var previewFile by remember { mutableStateOf<File.Version.File?>(null) }
+        var previewFileId by remember { mutableStateOf<String?>(null) }
         val user = CacheManager.user.collectAsState().value
 
         val pickImage = rememberLauncherForActivityResult(
@@ -227,6 +228,7 @@ class IconGalleryScreen : Screen {
                                         .clip(RoundedCornerShape(10))
                                         .clickable(onClick = {
                                             previewFile = file.versions.last().file
+                                            previewFileId = file.id
                                         }),
                                     contentScale = ContentScale.FillBounds,
                                     loading = placeholder(R.drawable.image_placeholder),
@@ -243,7 +245,10 @@ class IconGalleryScreen : Screen {
             ImagePreviewDialog(
                 url = it.url,
                 name = it.fileName,
-                onDismiss = { previewFile = null }
+                onDismiss = { previewFile = null },
+                onDelete = {
+                    previewFileId?.let { id -> model.deleteFile(id) }
+                }
             )
         }
     }

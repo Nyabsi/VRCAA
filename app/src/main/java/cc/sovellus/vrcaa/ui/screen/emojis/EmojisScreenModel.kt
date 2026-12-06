@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import cafe.adriel.voyager.core.model.StateScreenModel
@@ -71,6 +72,31 @@ class EmojisScreenModel : StateScreenModel<EmojisScreenModel.EmojiState>(EmojiSt
                 mutableState.value = EmojiState.Empty
             else
                 mutableState.value = EmojiState.Result(emojis, userEmojis, archivedEmojis)
+        }
+    }
+
+    fun deleteItem(inventoryItemId: String) {
+        screenModelScope.launch {
+            if (api.inventory.deleteInventoryItem(inventoryItemId)) {
+                emojis = ArrayList(emojis.filter { it.id != inventoryItemId })
+                userEmojis = ArrayList(userEmojis.filter { it.id != inventoryItemId })
+                archivedEmojis = ArrayList(archivedEmojis.filter { it.id != inventoryItemId })
+                if (emojis.isEmpty() && userEmojis.isEmpty() && archivedEmojis.isEmpty())
+                    mutableState.value = EmojiState.Empty
+                else
+                    mutableState.value = EmojiState.Result(emojis, userEmojis, archivedEmojis)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_deleted),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_delete_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

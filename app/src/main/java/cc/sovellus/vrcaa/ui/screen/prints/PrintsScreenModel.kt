@@ -16,8 +16,10 @@
 
 package cc.sovellus.vrcaa.ui.screen.prints
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -40,6 +42,7 @@ class PrintsScreenModel : StateScreenModel<PrintsScreenModel.PrintsState>(Prints
         ) : PrintsState()
     }
 
+    private val context: Context = App.getContext()
     val preferences: SharedPreferences = App.getPreferences()
 
     private var prints: ArrayList<Print> = arrayListOf()
@@ -59,6 +62,29 @@ class PrintsScreenModel : StateScreenModel<PrintsScreenModel.PrintsState>(Prints
                 mutableState.value = PrintsState.Empty
             else
                 mutableState.value = PrintsState.Result(prints)
+        }
+    }
+
+    fun deletePrint(printId: String) {
+        screenModelScope.launch {
+            if (api.prints.deletePrint(printId)) {
+                prints = ArrayList(prints.filter { it.id != printId })
+                if (prints.isEmpty())
+                    mutableState.value = PrintsState.Empty
+                else
+                    mutableState.value = PrintsState.Result(prints)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_deleted),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_delete_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

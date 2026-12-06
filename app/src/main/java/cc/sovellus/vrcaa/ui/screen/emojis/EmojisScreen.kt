@@ -282,7 +282,10 @@ class EmojisScreen : Screen {
             ImagePreviewDialog(
                 url = it.imageUrl,
                 name = it.name,
-                onDismiss = { model.previewItem.value = null }
+                onDismiss = { model.previewItem.value = null },
+                onDelete = if (it.flags.contains("ugc")) {
+                    { model.deleteItem(it.id) }
+                } else null
             )
         }
     }

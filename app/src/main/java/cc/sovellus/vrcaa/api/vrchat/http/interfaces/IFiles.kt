@@ -27,6 +27,7 @@ interface IFiles {
     }
 
     suspend fun fetchMetadataByFileId(fileId: String): FileMetadata?
+    suspend fun deleteFile(fileId: String): Boolean
     suspend fun fetchFilesByTag(tag: String, n: Int = 100, offset: Int = 0): ArrayList<File>
     suspend fun fetchFilesByTagWithUserId(tag: String, userId: String, n: Int = 100, offset: Int = 0): ArrayList<File>
     suspend fun uploadImage(tag: String, file: Uri, aspectRatio: ImageAspectRatio = ImageAspectRatio.IMAGE_ASPECT_RATIO_ANY): File?

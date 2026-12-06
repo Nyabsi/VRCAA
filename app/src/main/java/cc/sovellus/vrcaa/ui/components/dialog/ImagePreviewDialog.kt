@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -101,7 +102,8 @@ private fun saveGlideImageToPickedUri(imageUrl: String, pickedUri: Uri) {
 fun ImagePreviewDialog(
     name: String,
     url: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     val regularDismissDurationMs = 380L
 
@@ -116,6 +118,7 @@ fun ImagePreviewDialog(
     }
 
     var isVisible by remember { mutableStateOf(true) }
+    var deleteDialogShown by remember { mutableStateOf(false) }
     var slideExit by remember { mutableStateOf(false) }
 
     LaunchedEffect(isVisible, slideExit) {
@@ -123,6 +126,19 @@ fun ImagePreviewDialog(
             delay(if (slideExit) 250L else regularDismissDurationMs)
             onDismiss()
         }
+    }
+
+    if (deleteDialogShown) {
+        GenericDialog(
+            onDismiss = { deleteDialogShown = false },
+            onConfirmation = {
+                deleteDialogShown = false
+                onDelete?.invoke()
+                isVisible = false
+            },
+            title = stringResource(R.string.image_preview_delete_dialog_title),
+            description = stringResource(R.string.image_preview_delete_dialog_description)
+        )
     }
 
     Dialog(
@@ -158,6 +174,15 @@ fun ImagePreviewDialog(
                             }
                         },
                         actions = {
+                            if (onDelete != null) {
+                                IconButton(onClick = { deleteDialogShown = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                }
+                            }
                             IconButton(onClick = {
                                 pendingImageUrl = url
                                 launcher.launch("${name}.png")

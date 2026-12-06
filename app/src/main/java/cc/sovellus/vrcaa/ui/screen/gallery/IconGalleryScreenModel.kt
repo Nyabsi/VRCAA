@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cc.sovellus.vrcaa.App
@@ -58,6 +59,29 @@ class IconGalleryScreenModel : StateScreenModel<IconGalleryScreenModel.IconGalle
                 mutableState.value = IconGalleryState.Empty
             else
                 mutableState.value = IconGalleryState.Result(files)
+        }
+    }
+
+    fun deleteFile(fileId: String) {
+        screenModelScope.launch {
+            if (api.files.deleteFile(fileId)) {
+                files = ArrayList(files.filter { it.id != fileId })
+                if (files.isEmpty())
+                    mutableState.value = IconGalleryState.Empty
+                else
+                    mutableState.value = IconGalleryState.Result(files)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_deleted),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_delete_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

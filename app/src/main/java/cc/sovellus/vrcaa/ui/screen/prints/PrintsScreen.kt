@@ -136,6 +136,7 @@ class PrintsScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
 
         var previewFile by remember { mutableStateOf<Print.Files?>(null) }
+        var previewPrintId by remember { mutableStateOf<String?>(null) }
         var showPrintDialog by remember { mutableStateOf(false) }
 
         val user = CacheManager.user.collectAsState().value
@@ -245,6 +246,7 @@ class PrintsScreen : Screen {
                                         .clip(RoundedCornerShape(10))
                                         .clickable(onClick = {
                                             previewFile = print.files
+                                            previewPrintId = print.id
                                         }),
                                     contentScale = ContentScale.FillBounds,
                                     loading = placeholder(R.drawable.image_placeholder),
@@ -261,7 +263,10 @@ class PrintsScreen : Screen {
             ImagePreviewDialog(
                 url = it.image,
                 name = it.fileId,
-                onDismiss = { previewFile = null }
+                onDismiss = { previewFile = null },
+                onDelete = {
+                    previewPrintId?.let { id -> model.deletePrint(id) }
+                }
             )
         }
     }

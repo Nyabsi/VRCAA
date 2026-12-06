@@ -19,6 +19,7 @@ package cc.sovellus.vrcaa.ui.screen.stickers
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
+import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import cafe.adriel.voyager.core.model.StateScreenModel
@@ -69,6 +70,31 @@ class StickersScreenModel : StateScreenModel<StickersScreenModel.StickerState>(S
                 mutableState.value = StickerState.Empty
             else
                 mutableState.value = StickerState.Result(stickers, userStickers, archivedStickers)
+        }
+    }
+
+    fun deleteItem(inventoryItemId: String) {
+        screenModelScope.launch {
+            if (api.inventory.deleteInventoryItem(inventoryItemId)) {
+                stickers = ArrayList(stickers.filter { it.id != inventoryItemId })
+                userStickers = ArrayList(userStickers.filter { it.id != inventoryItemId })
+                archivedStickers = ArrayList(archivedStickers.filter { it.id != inventoryItemId })
+                if (stickers.isEmpty() && userStickers.isEmpty() && archivedStickers.isEmpty())
+                    mutableState.value = StickerState.Empty
+                else
+                    mutableState.value = StickerState.Result(stickers, userStickers, archivedStickers)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_deleted),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.content_toast_delete_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 }
