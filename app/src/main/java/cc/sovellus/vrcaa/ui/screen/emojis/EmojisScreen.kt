@@ -20,21 +20,17 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -42,7 +38,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -62,9 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,10 +75,10 @@ import cc.sovellus.vrcaa.extension.fixedColumnSize
 import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.ui.components.dialog.EmojiUploadConfigDialog
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
+import cc.sovellus.vrcaa.ui.components.layout.ImageItem
+import cc.sovellus.vrcaa.ui.components.misc.EmptyResult
 import cc.sovellus.vrcaa.ui.screen.misc.LoadingIndicatorScreen
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
-import com.bumptech.glide.integration.compose.GlideImage
-import com.bumptech.glide.integration.compose.placeholder
 
 class EmojisScreen : Screen {
 
@@ -98,48 +91,10 @@ class EmojisScreen : Screen {
 
         when (val result = state) {
             is EmojisScreenModel.EmojiState.Loading -> LoadingIndicatorScreen().Content()
-            is EmojisScreenModel.EmojiState.Empty -> HandleEmpty()
+            is EmojisScreenModel.EmojiState.Empty -> DisplayResult(arrayListOf(), arrayListOf(), arrayListOf(), model)
             is EmojisScreenModel.EmojiState.Result -> DisplayResult(result.emojis, result.userEmojis, result.archivedEmojis, model)
             else -> {}
         }
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun HandleEmpty() {
-        val navigator = LocalNavigator.currentOrThrow
-
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
-                    },
-                    title = {
-                        Text(text = stringResource(R.string.emojis_page_title))
-                    }
-                )
-            },
-            content = { padding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding()
-                        ),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(text = stringResource(R.string.result_not_found))
-                }
-            }
-        )
     }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalGlideComposeApi::class)
@@ -293,52 +248,34 @@ class EmojisScreen : Screen {
     @OptIn(ExperimentalGlideComposeApi::class)
     @Composable
     private fun ShowItems(items: ArrayList<Inventory.Data>, model: EmojisScreenModel) {
-
         if (items.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = stringResource(R.string.result_not_found))
-            }
+            EmptyResult(Icons.Outlined.EmojiEmotions)
         } else {
-            val configuration = LocalConfiguration.current
-            val maxItemWidth = (configuration.screenWidthDp.dp / 2).coerceAtLeast(132.dp)
-            val maxItemHeight = (configuration.screenHeightDp.dp / 2).coerceAtLeast(132.dp)
             LazyVerticalGrid(
                 columns = when (model.preferences.columnCountOption) {
-                    0 -> GridCells.Adaptive(132.dp)
+                    0 -> GridCells.Adaptive(160.dp)
                     else -> GridCells.Fixed(model.preferences.fixedColumnSize)
                 },
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    top = 16.dp,
+                    start = 16.dp,
+                    top = 12.dp,
                     end = 16.dp,
-                    bottom = 16.dp
+                    bottom = 88.dp
                 ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = {
                     items(items.size) {
                         val item = items[it]
-                        Card(Modifier.padding(4.dp)) {
-                            GlideImage(
-                                model = item.imageUrl,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(4.dp)
-                                    .heightIn(132.dp, maxItemHeight)
-                                    .widthIn(132.dp, maxItemWidth)
-                                    .aspectRatio(1f / 1f)
-                                    .clip(RoundedCornerShape(10))
-                                    .clickable(onClick = {
-                                        model.previewItem.value = item
-                                    }),
-                                contentScale = ContentScale.FillBounds,
-                                loading = placeholder(R.drawable.image_placeholder),
-                                failure = placeholder(R.drawable.image_placeholder)
-                            )
-                        }
+                        ImageItem(
+                            url = item.imageUrl,
+                            aspectRatio = 1f,
+                            caption = item.name,
+                            transparent = true,
+                            onClick = {
+                                model.previewItem.value = item
+                            }
+                        )
                     }
                 }
             )

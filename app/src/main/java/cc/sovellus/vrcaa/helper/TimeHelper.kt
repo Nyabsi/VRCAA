@@ -1,5 +1,9 @@
 package cc.sovellus.vrcaa.helper
 
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.time.Duration.Companion.seconds
 
 object TimeHelper {
@@ -13,5 +17,14 @@ object TimeHelper {
                     "$n $unit${if (n == 1L) "" else "s"}"
                 }
         }
+    }
+
+    fun formatDate(timestamp: String): String
+    {
+        return runCatching {
+            ZonedDateTime.parse(timestamp)
+                .withZoneSameInstant(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        }.getOrDefault("")
     }
 }

@@ -579,4 +579,5 @@
     <string name="image_preview_delete_dialog_description">Are you sure you want to delete this? This cannot be undone.</string>
     <string name="content_toast_deleted">Deleted.</string>
     <string name="content_toast_delete_failed">Failed to delete.</string>
+    <string name="result_empty">Nothing here yet</string>
 </resources>

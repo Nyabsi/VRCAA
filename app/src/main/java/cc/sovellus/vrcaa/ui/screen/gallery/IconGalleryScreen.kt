@@ -20,22 +20,18 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,9 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -67,12 +60,13 @@ import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.http.models.File
 import cc.sovellus.vrcaa.extension.columnCountOption
 import cc.sovellus.vrcaa.extension.fixedColumnSize
+import cc.sovellus.vrcaa.helper.TimeHelper
 import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
+import cc.sovellus.vrcaa.ui.components.layout.ImageItem
+import cc.sovellus.vrcaa.ui.components.misc.EmptyResult
 import cc.sovellus.vrcaa.ui.screen.misc.LoadingIndicatorScreen
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
-import com.bumptech.glide.integration.compose.GlideImage
-import com.bumptech.glide.integration.compose.placeholder
 
 class IconGalleryScreen : Screen {
 
@@ -85,48 +79,10 @@ class IconGalleryScreen : Screen {
 
         when (val result = state) {
             is IconGalleryScreenModel.IconGalleryState.Loading -> LoadingIndicatorScreen().Content()
-            is IconGalleryScreenModel.IconGalleryState.Empty -> HandleEmpty()
+            is IconGalleryScreenModel.IconGalleryState.Empty -> DisplayResult(arrayListOf(), model)
             is IconGalleryScreenModel.IconGalleryState.Result -> DisplayResult(result.files, model)
             else -> {}
         }
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun HandleEmpty() {
-        val navigator = LocalNavigator.currentOrThrow
-
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
-                    },
-                    title = {
-                        Text(text = stringResource(R.string.icon_gallery_page_title))
-                    }
-                )
-            },
-            content = { padding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding()
-                        ),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(text = stringResource(R.string.result_not_found))
-                }
-            }
-        )
     }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalGlideComposeApi::class)
@@ -200,43 +156,38 @@ class IconGalleryScreen : Screen {
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val configuration = LocalConfiguration.current
-                    val maxItemWidth = (configuration.screenWidthDp.dp / 2).coerceAtLeast(132.dp)
-                    LazyVerticalGrid(
-                        columns = when (model.preferences.columnCountOption) {
-                            0 -> GridCells.Adaptive(192.dp)
-                            else -> GridCells.Fixed(model.preferences.fixedColumnSize)
-                        },
-                        contentPadding = PaddingValues(
-                            start = 12.dp,
-                            top = 16.dp,
-                            end = 16.dp,
-                            bottom = 16.dp
-                        ),
-                        content = {
-                            items(files.size) {
-                                val file = files[it]
-                                GlideImage(
-                                    model = file.versions.last().file.url,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(4.dp)
-                                        .heightIn(132.dp)
-                                        .widthIn(132.dp, maxItemWidth)
-                                        .aspectRatio(1f / 1f)
-                                        .clip(RoundedCornerShape(10))
-                                        .clickable(onClick = {
+                    if (files.isEmpty()) {
+                        EmptyResult(Icons.Outlined.AccountCircle)
+                    } else {
+                        LazyVerticalGrid(
+                            columns = when (model.preferences.columnCountOption) {
+                                0 -> GridCells.Adaptive(160.dp)
+                                else -> GridCells.Fixed(model.preferences.fixedColumnSize)
+                            },
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                top = 12.dp,
+                                end = 16.dp,
+                                bottom = 88.dp
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = {
+                                items(files.size) {
+                                    val file = files[it]
+                                    ImageItem(
+                                        url = file.versions.last().file.url,
+                                        aspectRatio = 1f,
+                                        caption = TimeHelper.formatDate(file.versions.last().createdAt),
+                                        onClick = {
                                             previewFile = file.versions.last().file
                                             previewFileId = file.id
-                                        }),
-                                    contentScale = ContentScale.FillBounds,
-                                    loading = placeholder(R.drawable.image_placeholder),
-                                    failure = placeholder(R.drawable.image_placeholder)
-                                )
+                                        }
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         )
