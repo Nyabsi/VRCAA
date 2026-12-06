@@ -18,6 +18,7 @@ package cc.sovellus.vrcaa.service
 
 import android.app.Service
 import android.content.Intent
+import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
 import android.os.Build
@@ -28,6 +29,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Process.THREAD_PRIORITY_FOREGROUND
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import cc.sovellus.vrcaa.App
 import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.pipeline.PipelineSocket
@@ -73,6 +75,7 @@ class PipelineService : Service(), CoroutineScope {
     private var serviceLooper: Looper? = null
     private var serviceHandler: ServiceHandler? = null
     private var foregroundStarted = false
+    private var pipelineStarted = false
 
     private val listener = object : PipelineSocket.SocketListener {
         override fun onMessage(message: Any?) {
@@ -463,34 +466,41 @@ class PipelineService : Service(), CoroutineScope {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 
-        try {
-            startService()
-        } catch (_:  Throwable) {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (!promoteToForeground()) {
             NotificationHelper.pushNotification(
                 application.getString(R.string.app_name),
                 application.getString(R.string.service_killed_by_vendor_notification),
                 NotificationHelper.CHANNEL_DEFAULT_ID,
                 true
             )
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
 
-        launch {
-            api.auth.fetchToken()?.let { token ->
-                pipeline = PipelineSocket(token)
-                pipeline?.let { pipeline ->
-                    pipeline.setListener(listener)
-                    pipeline.connect()
+        if (!pipelineStarted) {
+            pipelineStarted = true
+            launch {
+                api.auth.fetchToken()?.let { token ->
+                    pipeline = PipelineSocket(token)
+                    pipeline?.let { pipeline ->
+                        pipeline.setListener(listener)
+                        pipeline.connect()
+                    }
                 }
+                CacheManager.buildCache()
             }
-            CacheManager.buildCache()
         }
 
         return START_STICKY
     }
 
-    fun startService() {
-        if (foregroundStarted) return
-        foregroundStarted = true
+    private fun promoteToForeground(): Boolean {
+        if (foregroundStarted) return true
 
         val builder = NotificationCompat.Builder(this, NotificationHelper.CHANNEL_DEFAULT_ID)
             .setSmallIcon(R.drawable.ic_notification_icon)
@@ -498,15 +508,21 @@ class PipelineService : Service(), CoroutineScope {
             .setContentText(application.getString(R.string.service_notification))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                builder.build(),
-                FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            // Older versions do not require to specify the `foregroundServiceType`
-            startForeground(NOTIFICATION_ID, builder.build())
+        return try {
+            if (Build.VERSION.SDK_INT > Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    builder.build(),
+                    FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                // Older versions do not require to specify the `foregroundServiceType`
+                startForeground(NOTIFICATION_ID, builder.build())
+            }
+            foregroundStarted = true
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -529,5 +545,19 @@ class PipelineService : Service(), CoroutineScope {
 
     companion object {
         private const val NOTIFICATION_ID: Int = 42069
+        private const val ACTION_STOP = "cc.sovellus.vrcaa.action.STOP_PIPELINE"
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, PipelineService::class.java))
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, PipelineService::class.java).setAction(ACTION_STOP)
+            try {
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                context.stopService(Intent(context, PipelineService::class.java))
+            }
+        }
     }
 }

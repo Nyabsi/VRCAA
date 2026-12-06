@@ -43,8 +43,7 @@ class AdvancedScreenModel : ScreenModel {
     }
 
     fun killBackgroundService() {
-        val intent = Intent(context, PipelineService::class.java)
-        context.stopService(intent)
+        PipelineService.stop(context)
     }
 
     fun deleteDatabase() {

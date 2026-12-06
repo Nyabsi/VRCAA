@@ -21,7 +21,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
@@ -58,7 +57,7 @@ class MainActivity : BaseActivity() {
         val restartSession = intent.extras?.getBoolean("RESTART_SESSION") == true
 
         if (restartSession || terminateSession || invalidSession) {
-            stopService(Intent(this, PipelineService::class.java))
+            PipelineService.stop(this)
         }
 
         if (terminateSession || invalidSession) {
@@ -90,8 +89,7 @@ class MainActivity : BaseActivity() {
             }
 
             if (App.getIsValidSession()) {
-                val intent = Intent(this, PipelineService::class.java)
-                ContextCompat.startForegroundService(this, intent)
+                PipelineService.start(this)
             }
         }
     }
