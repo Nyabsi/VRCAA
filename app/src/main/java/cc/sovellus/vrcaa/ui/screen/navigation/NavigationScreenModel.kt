@@ -55,6 +55,7 @@ class NavigationScreenModel : ScreenModel {
     val ageVerified = mutableStateOf(false)
     val verifiedStatus = mutableStateOf("")
     val pronouns = mutableStateOf("")
+    val languages = mutableStateListOf<String>()
 
     val notificationsCount = mutableIntStateOf(0)
 
@@ -129,6 +130,13 @@ class NavigationScreenModel : ScreenModel {
             ageVerified.value = it.ageVerified
             verifiedStatus.value = it.ageVerificationStatus
         }
+
+        languages.clear()
+        languages.addAll(
+            CacheManager.user.value.tags
+                .filter { it.startsWith("language_") }
+                .map { it.removePrefix("language_") }
+        )
     }
 
     override fun onDispose() {

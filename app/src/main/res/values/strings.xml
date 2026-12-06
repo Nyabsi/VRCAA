@@ -580,4 +580,9 @@
     <string name="content_toast_deleted">Deleted.</string>
     <string name="content_toast_delete_failed">Failed to delete.</string>
     <string name="result_empty">Nothing here yet</string>
+    <string name="language_dialog_title">Add Languages</string>
+    <string name="language_dialog_remaining">You can add %1$d more</string>
+    <string name="language_dialog_search">Search</string>
+    <string name="profile_edit_dialog_title_languages">Languages</string>
+    <string name="profile_edit_dialog_button_add_language">Add</string>
 </resources>

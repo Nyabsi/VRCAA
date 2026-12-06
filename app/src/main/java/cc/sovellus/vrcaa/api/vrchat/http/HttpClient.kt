@@ -90,6 +90,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.models.User
 import cc.sovellus.vrcaa.api.vrchat.http.models.UserGroup
 import cc.sovellus.vrcaa.api.vrchat.http.models.UserGroups
 import cc.sovellus.vrcaa.api.vrchat.http.models.UserNoteUpdate
+import cc.sovellus.vrcaa.api.vrchat.http.models.UserTags
 import cc.sovellus.vrcaa.api.vrchat.http.models.Users
 import cc.sovellus.vrcaa.api.vrchat.http.models.World
 import cc.sovellus.vrcaa.api.vrchat.http.models.WorldUpdate
@@ -2006,6 +2007,56 @@ class HttpClient : BaseClient(), CoroutineScope {
                 },
                 headers = GENERIC_HEADER,
                 body = gson.toJson(update, UserObjectUpdate::class.java)
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return gson.fromJson(result.body, User::class.java)
+                }
+                else -> {
+                    handleExceptions(result)
+                    return null
+                }
+            }
+        }
+
+        override suspend fun addTags(userId: String, tags: List<String>): User? {
+
+            val result = doRequest(
+                method = "POST",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/users/")
+                    append(userId)
+                    append("/addTags")
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(UserTags(tags))
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return gson.fromJson(result.body, User::class.java)
+                }
+                else -> {
+                    handleExceptions(result)
+                    return null
+                }
+            }
+        }
+
+        override suspend fun removeTags(userId: String, tags: List<String>): User? {
+
+            val result = doRequest(
+                method = "POST",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/users/")
+                    append(userId)
+                    append("/removeTags")
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(UserTags(tags))
             )
 
             when (result) {

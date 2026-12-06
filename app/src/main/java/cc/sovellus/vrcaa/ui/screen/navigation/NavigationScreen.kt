@@ -26,12 +26,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
@@ -49,6 +51,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.Cabin
 import androidx.compose.material.icons.filled.Close
@@ -65,6 +68,8 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -73,6 +78,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -101,7 +108,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -127,8 +136,11 @@ import cc.sovellus.vrcaa.manager.ApiManager.api
 import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.manager.FavoriteManager
 import cc.sovellus.vrcaa.ui.components.card.QuickMenuCard
+import cc.sovellus.vrcaa.ui.components.dialog.LanguageDialog
 import cc.sovellus.vrcaa.ui.components.dialog.NoInternetDialog
 import cc.sovellus.vrcaa.ui.components.input.ComboInput
+import cc.sovellus.vrcaa.ui.components.misc.languageDisplayName
+import cc.sovellus.vrcaa.ui.components.misc.languageFlags
 import cc.sovellus.vrcaa.ui.screen.avatars.AvatarsScreen
 import cc.sovellus.vrcaa.ui.screen.emojis.EmojisScreen
 import cc.sovellus.vrcaa.ui.screen.feed.FeedSearchScreen
@@ -199,6 +211,7 @@ class NavigationScreen : Screen {
 
             var isMenuExpanded by remember { mutableStateOf(false) }
             var showProfileSheet by remember { mutableStateOf(false) }
+            var showLanguageDialog by remember { mutableStateOf(false) }
             var isQuickMenuExpanded by remember { mutableStateOf(false) }
 
             val scope = rememberCoroutineScope()
@@ -498,6 +511,18 @@ class NavigationScreen : Screen {
                                 showProfileSheet = false
                             }, sheetState = profileSheetState
                         ) {
+                            if (showLanguageDialog) {
+                                LanguageDialog(
+                                    selected = model.languages,
+                                    maximum = 3,
+                                    onDismiss = { showLanguageDialog = false },
+                                    onConfirmation = { languages ->
+                                        model.languages.addAll(languages)
+                                        showLanguageDialog = false
+                                    }
+                                )
+                            }
+
                             LazyColumn {
                                 item {
                                     ListItem(leadingContent = {
@@ -515,6 +540,9 @@ class NavigationScreen : Screen {
                                             ).show()
                                             scope.launch {
                                                 profile.let {
+                                                    val currentLanguages = CacheManager.user.value.tags.filter { tag -> tag.startsWith("language_") }
+                                                    val wantedLanguages = model.languages.map { code -> "language_$code" }
+
                                                     api.user.updateUser(
                                                         it.id,
                                                         model.status.value,
@@ -535,6 +563,20 @@ class NavigationScreen : Screen {
                                                         model.bioLinks
                                                     )?.let { profile ->
                                                         CacheManager.updateProfile(profile)
+                                                    }
+
+                                                    val removedLanguages = currentLanguages - wantedLanguages.toSet()
+                                                    if (removedLanguages.isNotEmpty()) {
+                                                        api.user.removeTags(it.id, removedLanguages)?.let { user ->
+                                                            CacheManager.updateUser(user)
+                                                        }
+                                                    }
+
+                                                    val addedLanguages = wantedLanguages - currentLanguages.toSet()
+                                                    if (addedLanguages.isNotEmpty()) {
+                                                        api.user.addTags(it.id, addedLanguages)?.let { user ->
+                                                            CacheManager.updateUser(user)
+                                                        }
                                                     }
                                                 }
                                                 profileSheetState.hide()
@@ -623,6 +665,60 @@ class NavigationScreen : Screen {
                                                 singleLine = true,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                                             )
+                                        }
+                                    )
+                                }
+
+                                item {
+                                    ListItem(
+                                        headlineContent = {
+                                            Text(
+                                                text = stringResource(R.string.profile_edit_dialog_title_languages),
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(bottom = 8.dp)
+                                            )
+                                        },
+                                        supportingContent = {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                model.languages.forEach { code ->
+                                                    InputChip(
+                                                        selected = false,
+                                                        onClick = { model.languages.remove(code) },
+                                                        label = { Text(text = languageDisplayName(code)) },
+                                                        leadingIcon = {
+                                                            Image(
+                                                                painter = painterResource(languageFlags[code] ?: R.drawable.flag_unk),
+                                                                contentDescription = null,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(20.dp, 14.dp)
+                                                            )
+                                                        },
+                                                        trailingIcon = {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Close,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(InputChipDefaults.IconSize)
+                                                            )
+                                                        }
+                                                    )
+                                                }
+                                                if (model.languages.size < 3) {
+                                                    AssistChip(
+                                                        onClick = { showLanguageDialog = true },
+                                                        label = { Text(text = stringResource(R.string.profile_edit_dialog_button_add_language)) },
+                                                        leadingIcon = {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Add,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(AssistChipDefaults.IconSize)
+                                                            )
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     )
                                 }

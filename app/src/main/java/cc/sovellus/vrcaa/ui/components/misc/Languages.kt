@@ -33,8 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import cc.sovellus.vrcaa.R
+import java.util.Locale
 
-private val languageFlags = mapOf(
+val languageFlags = mapOf(
     "afr" to R.drawable.flag_za,
     "ara" to R.drawable.flag_ar,
     "ben" to R.drawable.flag_bd,
@@ -105,6 +106,11 @@ private val languageFlags = mapOf(
     "kvk" to R.drawable.flag_kr,
     "nzs" to R.drawable.flag_nz
 )
+
+fun languageDisplayName(code: String): String {
+    val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())
+    return if (name.isBlank() || name.equals(code, ignoreCase = true)) code.uppercase() else name
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

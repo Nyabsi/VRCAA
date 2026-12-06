@@ -28,5 +28,7 @@ interface IUser {
     suspend fun fetchNotifications(n: Int = 100, offset: Int = 0, notifications: ArrayList<Notification> = arrayListOf()): ArrayList<Notification>
 
     suspend fun updateUser(userId: String, newStatus: String, newDescription: String, newPronouns: String, newAgeVerificationStatus: String?): User?
+    suspend fun addTags(userId: String, tags: List<String>): User?
+    suspend fun removeTags(userId: String, tags: List<String>): User?
     suspend fun fetchOwnedAvatars(n: Int = 100, offset: Int = 0, avatars: ArrayList<Avatar> = arrayListOf()): ArrayList<Avatar>
 }
