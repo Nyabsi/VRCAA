@@ -20,6 +20,8 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -31,8 +33,11 @@ import cc.sovellus.vrcaa.extension.networkLogging
 
 class App : Application() {
 
+    @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate() {
         super.onCreate()
+
+        ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
 
         context = applicationContext
         preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
