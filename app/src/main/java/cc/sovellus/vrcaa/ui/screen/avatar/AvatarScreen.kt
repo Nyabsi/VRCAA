@@ -65,9 +65,12 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IFavorites
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatar
+import cc.sovellus.vrcaa.manager.CacheManager
 import cc.sovellus.vrcaa.manager.FavoriteManager
 import cc.sovellus.vrcaa.ui.components.card.AvatarCard
+import cc.sovellus.vrcaa.ui.components.dialog.AvatarEditDialog
 import cc.sovellus.vrcaa.ui.components.dialog.FavoriteDialog
+import cc.sovellus.vrcaa.ui.components.dialog.GenericDialog
 import cc.sovellus.vrcaa.ui.components.misc.BadgesFromTags
 import cc.sovellus.vrcaa.ui.components.misc.Description
 import cc.sovellus.vrcaa.ui.components.misc.SubHeader
@@ -140,6 +143,10 @@ class AvatarScreen(
 
         var isMenuExpanded by remember { mutableStateOf(false) }
         var isDialogShown by remember { mutableStateOf(false) }
+        var isEditDialogShown by remember { mutableStateOf(false) }
+        var isDeleteDialogShown by remember { mutableStateOf(false) }
+        val currentUser by CacheManager.user.collectAsState()
+        val isOwner = currentUser.id.isNotEmpty() && currentUser.id == avatar.authorId
         val groupMetadata by model.groupMetadata.collectAsState()
 
         Scaffold(
@@ -215,6 +222,22 @@ class AvatarScreen(
                                         },
                                         text = { Text(stringResource(R.string.copy_id_label)) }
                                     )
+                                    if (isOwner) {
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                isEditDialogShown = true
+                                                isMenuExpanded = false
+                                            },
+                                            text = { Text(stringResource(R.string.avatar_dropdown_label_edit)) }
+                                        )
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                isDeleteDialogShown = true
+                                                isMenuExpanded = false
+                                            },
+                                            text = { Text(stringResource(R.string.avatar_dropdown_label_delete)) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -240,6 +263,39 @@ class AvatarScreen(
                         maximumFavorites = FavoriteManager.getMaximumFavoritesForType(IFavorites.FavoriteType.FAVORITE_AVATAR),
                         onDismiss = { isDialogShown = false },
                         onConfirmation = { isDialogShown = false }
+                    )
+                }
+
+                if (isEditDialogShown) {
+                    AvatarEditDialog(
+                        avatar = avatar,
+                        onDismiss = { isEditDialogShown = false },
+                        onConfirmation = { name, description, releaseStatus ->
+                            isEditDialogShown = false
+                            model.updateAvatar(name, description, releaseStatus)
+                        }
+                    )
+                }
+
+                if (isDeleteDialogShown) {
+                    GenericDialog(
+                        onDismiss = { isDeleteDialogShown = false },
+                        onConfirmation = {
+                            isDeleteDialogShown = false
+                            model.deleteAvatar { result ->
+                                if (result) {
+                                    if (peek) {
+                                        if (context is Activity) {
+                                            context.finish()
+                                        }
+                                    } else {
+                                        navigator.pop()
+                                    }
+                                }
+                            }
+                        },
+                        title = stringResource(R.string.avatar_delete_dialog_title),
+                        description = stringResource(R.string.avatar_delete_dialog_description).format(avatar.name)
                     )
                 }
 

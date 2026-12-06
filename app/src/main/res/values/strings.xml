@@ -543,4 +543,15 @@
     <string name="image_preview_toast_picture_save_failed">Unable to save picture.</string>
 
     <string name="activity_peek_no_url_handler">No app available to open the URL.</string>
+    <string name="avatar_dropdown_label_edit">Edit</string>
+    <string name="avatar_dropdown_label_delete">Delete</string>
+    <string name="avatar_edit_dialog_title">Edit Avatar</string>
+    <string name="avatar_delete_dialog_title">Delete Avatar</string>
+    <string name="avatar_delete_dialog_description">Are you sure you want to delete %1$s? The avatar will be hidden and its files removed. This cannot be undone.</string>
+    <string name="avatar_toast_updated">Updated %1$s.</string>
+    <string name="avatar_toast_update_failed">Failed to update %1$s.</string>
+    <string name="avatar_toast_deleted">Deleted %1$s.</string>
+    <string name="avatar_toast_delete_failed">Failed to delete %1$s.</string>
+    <string name="edit_dialog_label_name">Name</string>
+    <string name="edit_dialog_label_description">Description</string>
 </resources>

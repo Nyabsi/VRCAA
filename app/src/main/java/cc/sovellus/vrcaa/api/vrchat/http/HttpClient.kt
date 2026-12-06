@@ -45,6 +45,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IUsers
 import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IWorlds
 import cc.sovellus.vrcaa.api.vrchat.http.models.AuthResponse
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatar
+import cc.sovellus.vrcaa.api.vrchat.http.models.AvatarUpdate
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatars
 import cc.sovellus.vrcaa.api.vrchat.http.models.Boop
 import cc.sovellus.vrcaa.api.vrchat.http.models.Code
@@ -1336,6 +1337,54 @@ class HttpClient : BaseClient(), CoroutineScope {
                 }
                 is Result.NotFound -> {
                     return false
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
+        override suspend fun updateAvatar(avatarId: String, name: String?, description: String?, releaseStatus: String?): Avatar? {
+
+            val result = doRequest(
+                method = "PUT",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/avatars/")
+                    append(avatarId)
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(AvatarUpdate(name, description, releaseStatus))
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return gson.fromJson(result.body, Avatar::class.java)
+                }
+                else -> {
+                    handleExceptions(result)
+                    return null
+                }
+            }
+        }
+
+        override suspend fun deleteAvatar(avatarId: String): Boolean {
+
+            val result = doRequest(
+                method = "DELETE",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/avatars/")
+                    append(avatarId)
+                },
+                headers = GENERIC_HEADER,
+                body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
                 }
                 else -> {
                     handleExceptions(result)

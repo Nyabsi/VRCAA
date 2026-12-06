@@ -78,6 +78,47 @@ class AvatarScreenModel(
         }
     }
 
+    fun updateAvatar(name: String, description: String, releaseStatus: String) {
+        screenModelScope.launch {
+            val result = api.avatars.updateAvatar(avatarId, name, description, releaseStatus)
+            result?.let { avtr ->
+                avatar = avtr
+                mutableState.value = AvatarState.Result(avtr)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.avatar_toast_updated).format(avtr.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } ?: run {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.avatar_toast_update_failed).format(avatar.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun deleteAvatar(callback: (result: Boolean) -> Unit) {
+        screenModelScope.launch {
+            val result = api.avatars.deleteAvatar(avatarId)
+            if (result) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.avatar_toast_deleted).format(avatar.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.avatar_toast_delete_failed).format(avatar.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            callback(result)
+        }
+    }
+
     fun removeFavorite() {
         screenModelScope.launch {
             val result = FavoriteManager.removeFavorite(IFavorites.FavoriteType.FAVORITE_AVATAR, avatarId)
