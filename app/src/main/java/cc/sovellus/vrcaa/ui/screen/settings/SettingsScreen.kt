@@ -18,6 +18,7 @@ package cc.sovellus.vrcaa.ui.screen.settings
 
 import android.app.Activity
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.DeveloperMode
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.ImagesearchRoller
 import androidx.compose.material.icons.outlined.Info
@@ -47,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,6 +71,9 @@ import cc.sovellus.vrcaa.App
 import cc.sovellus.vrcaa.BuildConfig
 import cc.sovellus.vrcaa.R
 import cc.sovellus.vrcaa.extension.richPresenceWarningAcknowledged
+import cc.sovellus.vrcaa.manager.ApiManager.api
+import cc.sovellus.vrcaa.manager.CacheManager
+import cc.sovellus.vrcaa.ui.components.dialog.ContentFilterDialog
 import cc.sovellus.vrcaa.ui.components.dialog.DisclaimerDialog
 import cc.sovellus.vrcaa.ui.components.dialog.LogoutDialog
 import cc.sovellus.vrcaa.ui.screen.about.AboutScreen
@@ -75,6 +81,7 @@ import cc.sovellus.vrcaa.ui.screen.advanced.AdvancedScreen
 import cc.sovellus.vrcaa.ui.screen.database.DatabaseScreen
 import cc.sovellus.vrcaa.ui.screen.presence.RichPresenceScreen
 import cc.sovellus.vrcaa.ui.screen.theme.ThemeScreen
+import kotlinx.coroutines.launch
 
 class SettingsScreen : Screen {
 
@@ -91,6 +98,27 @@ class SettingsScreen : Screen {
 
         val dialogState = remember { mutableStateOf(false) }
         val logoutState = remember { mutableStateOf(false) }
+        val contentFilterState = remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+
+        if (contentFilterState.value) {
+            ContentFilterDialog(
+                current = CacheManager.user.value.contentFilters.filterIsInstance<String>(),
+                onDismiss = { contentFilterState.value = false },
+                onConfirmation = { contentFilters ->
+                    contentFilterState.value = false
+                    scope.launch {
+                        val user = api.user.updateContentFilters(CacheManager.user.value.id, contentFilters)
+                        user?.let { CacheManager.updateUser(it) }
+                        Toast.makeText(
+                            context,
+                            context.getString(if (user != null) R.string.content_filter_toast_updated else R.string.content_filter_toast_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            )
+        }
 
         // TODO: string to translatable
         val title = buildAnnotatedString {
@@ -213,6 +241,23 @@ class SettingsScreen : Screen {
                         modifier = Modifier.clickable(
                             onClick = {
                                 navigator.push(ThemeScreen())
+                            }
+                        )
+                    )
+                }
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_item_content_filters)) },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Outlined.FilterAlt,
+                                contentDescription = null
+                            )
+                        },
+                        supportingContent = { Text(text = stringResource(R.string.settings_item_content_filters_description)) },
+                        modifier = Modifier.clickable(
+                            onClick = {
+                                contentFilterState.value = true
                             }
                         )
                     )

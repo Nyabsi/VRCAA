@@ -49,6 +49,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.models.AvatarUpdate
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatars
 import cc.sovellus.vrcaa.api.vrchat.http.models.Boop
 import cc.sovellus.vrcaa.api.vrchat.http.models.Code
+import cc.sovellus.vrcaa.api.vrchat.http.models.ContentFiltersUpdate
 import cc.sovellus.vrcaa.api.vrchat.http.models.ErrorResponse
 import cc.sovellus.vrcaa.api.vrchat.http.models.Favorite
 import cc.sovellus.vrcaa.api.vrchat.http.models.FavoriteAdd
@@ -2057,6 +2058,30 @@ class HttpClient : BaseClient(), CoroutineScope {
                 },
                 headers = GENERIC_HEADER,
                 body = gson.toJson(UserTags(tags))
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return gson.fromJson(result.body, User::class.java)
+                }
+                else -> {
+                    handleExceptions(result)
+                    return null
+                }
+            }
+        }
+
+        override suspend fun updateContentFilters(userId: String, contentFilters: List<String>): User? {
+
+            val result = doRequest(
+                method = "PUT",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/users/")
+                    append(userId)
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(ContentFiltersUpdate(contentFilters))
             )
 
             when (result) {
