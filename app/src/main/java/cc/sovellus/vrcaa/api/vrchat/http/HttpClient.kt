@@ -46,6 +46,7 @@ import cc.sovellus.vrcaa.api.vrchat.http.interfaces.IWorlds
 import cc.sovellus.vrcaa.api.vrchat.http.models.AuthResponse
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatar
 import cc.sovellus.vrcaa.api.vrchat.http.models.Avatars
+import cc.sovellus.vrcaa.api.vrchat.http.models.Boop
 import cc.sovellus.vrcaa.api.vrchat.http.models.Code
 import cc.sovellus.vrcaa.api.vrchat.http.models.ErrorResponse
 import cc.sovellus.vrcaa.api.vrchat.http.models.Favorite
@@ -443,6 +444,31 @@ class HttpClient : BaseClient(), CoroutineScope {
                 },
                 headers = GENERIC_HEADER,
                 body = null
+            )
+
+            when (result) {
+                is Result.Succeeded -> {
+                    return true
+                }
+                else -> {
+                    handleExceptions(result)
+                    return false
+                }
+            }
+        }
+
+        override suspend fun boop(userId: String, inventoryItemId: String?): Boolean {
+
+            val result = doRequest(
+                method = "POST",
+                url = buildString {
+                    append(Config.API_BASE_URL)
+                    append("/users/")
+                    append(userId)
+                    append("/boop")
+                },
+                headers = GENERIC_HEADER,
+                body = gson.toJson(Boop(inventoryItemId))
             )
 
             when (result) {

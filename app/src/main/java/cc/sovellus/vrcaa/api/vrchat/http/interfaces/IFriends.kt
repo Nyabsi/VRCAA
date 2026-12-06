@@ -26,6 +26,7 @@ interface IFriends {
     suspend fun deleteFriendRequest(userId: String): Boolean
     suspend fun removeFriend(userId: String): Boolean
     suspend fun fetchFriendStatus(userId: String): FriendStatus?
+    suspend fun boop(userId: String, inventoryItemId: String? = null): Boolean
 
     suspend fun fetchFriends(offline: Boolean, n: Int = 100, offset: Int = 0, friends: ArrayList<Friend> = arrayListOf()): ArrayList<Friend>
 }

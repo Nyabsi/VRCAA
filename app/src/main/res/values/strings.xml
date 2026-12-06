@@ -323,6 +323,7 @@
     <string name="user_overlay_find_avatar">Find Avatar</string>
     <string name="user_overlay_invite">Invite Me</string>
     <string name="user_overlay_note">Add Note</string>
+    <string name="user_overlay_boop">Boop</string>
 
     <!-- Profile Edit Dialog -->
 
@@ -368,6 +369,12 @@
     <string name="favorite_toast_favorite_removed_failed">Removing %1$s from favorites failed.</string>
     <string name="favorite_dialog_button_add">Add</string>
     <string name="favorite_dialog_button_cancel">Cancel</string>
+    <string name="boop_dialog_title">Boop %1$s</string>
+    <string name="boop_dialog_no_emoji">No emoji</string>
+    <string name="boop_dialog_button_boop">Boop</string>
+    <string name="boop_dialog_button_cancel">Cancel</string>
+    <string name="boop_toast_sent">Booped %1$s!</string>
+    <string name="boop_toast_failed">Failed to boop %1$s</string>
     <string name="favorite_dialog_title">"Add Favorite"</string>
 
     <string name="favorite_edit_title">Editing %1$s</string>

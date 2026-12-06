@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,6 +101,7 @@ import cc.sovellus.vrcaa.manager.FriendManager
 import cc.sovellus.vrcaa.ui.components.card.InstanceCard
 import cc.sovellus.vrcaa.ui.components.card.ProfileCard
 import cc.sovellus.vrcaa.ui.components.card.QuickMenuCard
+import cc.sovellus.vrcaa.ui.components.dialog.BoopDialog
 import cc.sovellus.vrcaa.ui.components.dialog.FavoriteDialog
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
 import cc.sovellus.vrcaa.ui.components.dialog.InputDialog
@@ -179,6 +181,7 @@ class UserProfileScreen(
         var favoriteDialogShown by remember { mutableStateOf(false) }
         var isQuickMenuExpanded by remember { mutableStateOf(false) }
         var noteDialogShown by remember { mutableStateOf(false) }
+        var boopDialogShown by remember { mutableStateOf(false) }
         val groupMetadata by model.groupMetadata.collectAsState()
 
         if (noteDialogShown) {
@@ -271,6 +274,14 @@ class UserProfileScreen(
                                 maximumFavorites = FavoriteManager.getMaximumFavoritesForType(IFavorites.FavoriteType.FAVORITE_FRIEND),
                                 onDismiss = { favoriteDialogShown = false },
                                 onConfirmation = { favoriteDialogShown = false })
+                        }
+
+                        if (boopDialogShown) {
+                            BoopDialog(
+                                userId = profile.id,
+                                displayName = profile.displayName,
+                                onDismiss = { boopDialogShown = false },
+                                onConfirmation = { boopDialogShown = false })
                         }
 
                         LazyColumn(
@@ -443,6 +454,7 @@ class UserProfileScreen(
                                     var groupsIndex = -1
                                     var favoritesIndex = -1
                                     var copyIndex = -1
+                                    var boopIndex = -1
 
                                     model.status?.let {
                                         if (it.incomingRequest) {
@@ -485,6 +497,12 @@ class UserProfileScreen(
                                                 icons.add(Icons.Default.Star)
                                                 favoriteIndex = options.size - 1
                                             }
+                                        }
+
+                                        if (user.isFriend) {
+                                            options.add(stringResource(R.string.user_overlay_boop))
+                                            icons.add(Icons.Default.TouchApp)
+                                            boopIndex = options.size - 1
                                         }
                                     }
 
@@ -654,6 +672,10 @@ class UserProfileScreen(
 
                                                         noteIndex -> {
                                                             noteDialogShown = true
+                                                        }
+
+                                                        boopIndex -> {
+                                                            boopDialogShown = true
                                                         }
 
                                                         avatarIndex -> {
