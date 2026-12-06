@@ -64,6 +64,8 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cc.sovellus.vrcaa.R
+import cc.sovellus.vrcaa.api.vrchat.http.models.Notification
+import cc.sovellus.vrcaa.api.vrchat.http.models.NotificationV2
 import cc.sovellus.vrcaa.helper.JsonHelper
 import cc.sovellus.vrcaa.ui.components.dialog.ImagePreviewDialog
 import cc.sovellus.vrcaa.ui.components.dialog.NotificationDialog
@@ -72,6 +74,7 @@ import cc.sovellus.vrcaa.ui.screen.misc.LoadingIndicatorScreen
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -213,6 +216,14 @@ class NotificationsScreen : Screen {
                     val notifications = model.notifications.collectAsState()
                     val notificationsV2 = model.notificationsV2.collectAsState()
 
+                    val entries = remember(notifications.value, notificationsV2.value) {
+                        (notificationsV2.value.map { it.createdAt to it } + notifications.value.map { it.createdAt to it })
+                            .sortedByDescending { (createdAt, _) ->
+                                runCatching { ZonedDateTime.parse(createdAt).toInstant() }.getOrDefault(Instant.EPOCH)
+                            }
+                            .map { it.second }
+                    }
+
                     LazyColumn(
                         Modifier
                             .fillMaxWidth()
@@ -220,242 +231,247 @@ class NotificationsScreen : Screen {
                             .padding(1.dp),
                         state = rememberLazyListState()
                     ) {
-                        items(notificationsV2.value) { notificationV2 ->
-                            val text = buildAnnotatedString {
-                                append(notificationV2.message)
-                            }
-                            NotificationItem(
-                                // if it's some strange notification, just show the type instead of title.
-                                notificationV2.title ?: notificationV2.type,
-                                text,
-                                notificationV2.imageUrl ?: "", // an image url is not an guarantee.
-                                notificationV2.createdAt,
-                                urlHandler = { resolvedUrl ->
-                                    peekUrl = resolvedUrl
-                                    peekNotificationImage = true
+                        items(entries) { entry ->
+                            when (entry) {
+                                is NotificationV2 -> {
+                                    val notificationV2 = entry
+                                    val text = buildAnnotatedString {
+                                        append(notificationV2.message)
+                                    }
+                                    NotificationItem(
+                                        // if it's some strange notification, just show the type instead of title.
+                                        notificationV2.title ?: notificationV2.type,
+                                        text,
+                                        notificationV2.imageUrl ?: "", // an image url is not an guarantee.
+                                        notificationV2.createdAt,
+                                        urlHandler = { resolvedUrl ->
+                                            peekUrl = resolvedUrl
+                                            peekNotificationImage = true
+                                        }
+                                    ) {
+                                        model.currentNotificationV2.value = notificationV2
+                                        showDialogV2 = true
+                                    }
                                 }
-                            ) {
-                                model.currentNotificationV2.value = notificationV2
-                                showDialogV2 = true
-                            }
-                        }
+                                is Notification -> {
+                                    val notification = entry
+                                    val user = remember(notification.senderUserId) { model.users.find { it?.id == notification.senderUserId } }
+                                    when (notification.type) {
+                                        "friendRequest" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    append(stringResource(R.string.notifications_type_friend_request_content).format(notification.senderUsername))
+                                                }
+                                                NotificationItem(
+                                                    stringResource(R.string.notifications_type_friend_request),
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
+                                                    }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
+                                                }
+                                            }
+                                        }
+                                        "message" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    append(notification.message)
+                                                }
+                                                NotificationItem(
+                                                    user.displayName,
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
+                                                    }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
+                                                }
+                                            }
+                                        }
+                                        "invite" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    if (notification.message.isNotEmpty()) {
+                                                        append(notification.message)
+                                                    } else {
+                                                        append(user.displayName)
+                                                        append(" ")
+                                                        withStyle(style = SpanStyle(color = Color.Gray)) {
+                                                            append(stringResource(R.string.notification_invite_text))
+                                                        }
+                                                        append(" ")
+                                                        append(JsonHelper.getJsonField(notification.details, "worldName") ?: "Invalid Name")
+                                                        val message = JsonHelper.getJsonField(notification.details, "inviteMessage")
+                                                        message?.let {
+                                                            append(":")
+                                                            append(" ")
+                                                            withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
+                                                                append("\"")
+                                                                append(message)
+                                                                append("\"")
+                                                            }
+                                                        }
+                                                    }
+                                                }
 
-                        items(notifications.value) { notification ->
-                            val user = remember { model.users.find { it?.id == notification.senderUserId } }
-                            when (notification.type) {
-                                "friendRequest" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            append(stringResource(R.string.notifications_type_friend_request_content).format(notification.senderUsername))
-                                        }
-                                        NotificationItem(
-                                            stringResource(R.string.notifications_type_friend_request),
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                "message" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            append(notification.message)
-                                        }
-                                        NotificationItem(
-                                            user.displayName,
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                "invite" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            if (notification.message.isNotEmpty()) {
-                                                append(notification.message)
-                                            } else {
-                                                append(user.displayName)
-                                                append(" ")
-                                                withStyle(style = SpanStyle(color = Color.Gray)) {
-                                                    append(stringResource(R.string.notification_invite_text))
+                                                NotificationItem(
+                                                    stringResource(R.string.notifications_type_invite),
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
+                                                    }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
                                                 }
-                                                append(" ")
-                                                append(JsonHelper.getJsonField(notification.details, "worldName") ?: "Invalid Name")
-                                                val message = JsonHelper.getJsonField(notification.details, "inviteMessage")
-                                                message?.let {
-                                                    append(":")
-                                                    append(" ")
-                                                    withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
-                                                        append("\"")
-                                                        append(message)
-                                                        append("\"")
+                                            }
+                                        }
+                                        "inviteResponse" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    if (notification.message.isNotEmpty()) {
+                                                        append(notification.message)
+                                                    } else {
+                                                        append(user.displayName)
+                                                        append(" ")
+                                                        withStyle(style = SpanStyle(color = Color.Gray)) {
+                                                            append(stringResource(R.string.notification_invite_response_text))
+                                                        }
+                                                        val message = JsonHelper.getJsonField(notification.details, "responseMessage")
+                                                        message?.let {
+                                                            append(":")
+                                                            append(" ")
+                                                            withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
+                                                                append("\"")
+                                                                append(message)
+                                                                append("\"")
+                                                            }
+                                                        }
                                                     }
                                                 }
+                                                NotificationItem(
+                                                    stringResource(R.string.notifications_type_invite_response),
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
+                                                    }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
+                                                }
                                             }
                                         }
+                                        "requestInvite" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    if (notification.message.isNotEmpty()) {
+                                                        append(notification.message)
+                                                    } else {
+                                                        append(user.displayName)
+                                                        append(" ")
+                                                        withStyle(style = SpanStyle(color = Color.Gray)) {
+                                                            append(stringResource(R.string.notification_invite_request_text))
+                                                        }
+                                                        val message = JsonHelper.getJsonField(notification.details, "requestMessage")
+                                                        message?.let {
+                                                            append(":")
+                                                            append(" ")
+                                                            withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
+                                                                append("\"")
+                                                                append(message)
+                                                                append("\"")
+                                                            }
+                                                        }
+                                                    }
+                                                }
 
-                                        NotificationItem(
-                                            stringResource(R.string.notifications_type_invite),
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                "inviteResponse" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            if (notification.message.isNotEmpty()) {
-                                                append(notification.message)
-                                            } else {
-                                                append(user.displayName)
-                                                append(" ")
-                                                withStyle(style = SpanStyle(color = Color.Gray)) {
-                                                    append(stringResource(R.string.notification_invite_response_text))
+                                                NotificationItem(
+                                                    stringResource(R.string.notifications_type_invite_request),
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
+                                                    }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
                                                 }
-                                                val message = JsonHelper.getJsonField(notification.details, "responseMessage")
-                                                message?.let {
-                                                    append(":")
-                                                    append(" ")
-                                                    withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
-                                                        append("\"")
-                                                        append(message)
-                                                        append("\"")
+                                            }
+                                        }
+                                        "requestInviteResponse" -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    if (notification.message.isNotEmpty()) {
+                                                        append(notification.message)
+                                                    } else {
+                                                        append(user.displayName)
+                                                        append(" ")
+                                                        withStyle(style = SpanStyle(color = Color.Gray)) {
+                                                            append(stringResource(R.string.notification_invite_request_response_text))
+                                                        }
+                                                        val message = JsonHelper.getJsonField(notification.details, "responseMessage")
+                                                        message?.let {
+                                                            append(":")
+                                                            append(" ")
+                                                            withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
+                                                                append("\"")
+                                                                append(message)
+                                                                append("\"")
+                                                            }
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        }
-                                        NotificationItem(
-                                            stringResource(R.string.notifications_type_invite_response),
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                "requestInvite" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            if (notification.message.isNotEmpty()) {
-                                                append(notification.message)
-                                            } else {
-                                                append(user.displayName)
-                                                append(" ")
-                                                withStyle(style = SpanStyle(color = Color.Gray)) {
-                                                    append(stringResource(R.string.notification_invite_request_text))
-                                                }
-                                                val message = JsonHelper.getJsonField(notification.details, "requestMessage")
-                                                message?.let {
-                                                    append(":")
-                                                    append(" ")
-                                                    withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
-                                                        append("\"")
-                                                        append(message)
-                                                        append("\"")
+                                                NotificationItem(
+                                                    stringResource(R.string.notifications_type_invite_request_response),
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
                                                     }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
                                                 }
                                             }
                                         }
-
-                                        NotificationItem(
-                                            stringResource(R.string.notifications_type_invite_request),
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                "requestInviteResponse" -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            if (notification.message.isNotEmpty()) {
-                                                append(notification.message)
-                                            } else {
-                                                append(user.displayName)
-                                                append(" ")
-                                                withStyle(style = SpanStyle(color = Color.Gray)) {
-                                                    append(stringResource(R.string.notification_invite_request_response_text))
+                                        else -> {
+                                            user?.let {
+                                                val text = buildAnnotatedString {
+                                                    append(notification.message.ifEmpty { "This notification doesn't have an message." })
                                                 }
-                                                val message = JsonHelper.getJsonField(notification.details, "responseMessage")
-                                                message?.let {
-                                                    append(":")
-                                                    append(" ")
-                                                    withStyle(style = SpanStyle(color = Color.Gray, fontStyle = FontStyle.Italic)) {
-                                                        append("\"")
-                                                        append(message)
-                                                        append("\"")
+                                                NotificationItem(
+                                                    notification.type,
+                                                    text,
+                                                    user.iconUrl,
+                                                    notification.createdAt,
+                                                    urlHandler = { resolvedUrl ->
+                                                        peekUrl = resolvedUrl
+                                                        peekNotificationImage = true
                                                     }
+                                                ) {
+                                                    model.currentNotification.value = notification
+                                                    showDialog = true
                                                 }
                                             }
-                                        }
-                                        NotificationItem(
-                                            stringResource(R.string.notifications_type_invite_request_response),
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
-                                        }
-                                    }
-                                }
-                                else -> {
-                                    user?.let {
-                                        val text = buildAnnotatedString {
-                                            append(notification.message.ifEmpty { "This notification doesn't have an message." })
-                                        }
-                                        NotificationItem(
-                                            notification.type,
-                                            text,
-                                            user.iconUrl,
-                                            notification.createdAt,
-                                            urlHandler = { resolvedUrl ->
-                                                peekUrl = resolvedUrl
-                                                peekNotificationImage = true
-                                            }
-                                        ) {
-                                            model.currentNotification.value = notification
-                                            showDialog = true
                                         }
                                     }
                                 }
